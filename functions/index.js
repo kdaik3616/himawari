@@ -6,7 +6,8 @@ import { PIN_PEPPER } from './pin.js';
 const ORIGINS = ['https://kdaik3616.github.io', /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 
 export const api = onRequest(
-  { region: 'asia-northeast1', maxInstances: 3, memory: '256MiB', timeoutSeconds: 60, cors: ORIGINS, invoker: 'public', secrets: [PIN_PEPPER] },
+  // 実行用アカウントは、必要な権限だけを最初から持つ Firebase のもの（既定のものは権限が広すぎる）
+  { region: 'asia-northeast1', serviceAccount: 'firebase-adminsdk-fbsvc@', maxInstances: 3, memory: '256MiB', timeoutSeconds: 60, cors: ORIGINS, invoker: 'public', secrets: [PIN_PEPPER] },
   async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const { action, ...data } = req.body && typeof req.body === 'object' ? req.body : {};
