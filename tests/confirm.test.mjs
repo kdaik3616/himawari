@@ -108,4 +108,57 @@ const ids = srv => srv.get('h_entries', 1).confirmations.map(c => c.userId);
   });
   await srv.close();
 }
+
+{
+  // 早朝の日付ずれは日本時間でだけ起きるため、時間帯を固定した子プロセスで試す
+  const { execFileSync } = await import('child_process');
+  const run = expr => execFileSync(process.execPath, ['--input-type=module', '-e',
+    `import { loadFunctions } from ${JSON.stringify(new URL('./helpers/app.mjs', import.meta.url).href)};
+     const { localDateStr } = loadFunctions(['localDateStr']); console.log(${expr});`], { env: { ...process.env, TZ: 'Asia/Tokyo' } }).toString().trim();
+  await test('朝8時半でも今日の日付になる', () =>
+    assert.equal(run("localDateStr(new Date('2026-11-05T08:30:00+09:00'))"), '2026-11-05'));
+  await test('月初の0時が前月末にならない', () =>
+    assert.equal(run('localDateStr(new Date(2026,10,1))'), '2026-11-01'));
+}
+
+{
+  const noop = () => {};
+  const form = (over = {}) => {
+    const els = {};
+    const v = { date: '2026-11-05', weekday: '木曜日', weather: '晴', activity: '書き直した活動', ...over };
+    return { els, getElementById: id => els[id] ??= { value: v[id.replace('input-', '')] || '', disabled: false }, querySelectorAll: () => [] };
+  };
+  const make = (doc, opt) => setup(['saveEntry'], { ...opt, globals: { document: doc, entries: opt?.entries ?? [{ ...ENTRY, fiscalYear: 2026 }],
+    currentUser: { id: 'ua', name: '先生A', role: 'senior' }, currentView: 'input', saveLocal: noop, renderYearTree: noop, renderYearTabs: noop, renderEntries: noop } });
+
+  const doc = form();
+  const server = { confirmations: [{ userId: 'u1' }], comments: [{ id: 9 }], commentReadBy: { ua: 1 } };
+  const a = await make(doc, { entry: server });
+  await test('再編集しても、サーバーにだけある確認・コメント・既読が残る', async () => {
+    await a.app.saveEntry();
+    const d = a.srv.get('h_entries', 1);
+    assert.equal(d.activity, '書き直した活動');
+    assert.deepEqual([d.confirmations, d.comments, d.commentReadBy], [server.confirmations, server.comments, server.commentReadBy]);
+    assert.equal(doc.els['input-activity'].value, '');
+    assert.match(a.toasts.at(-1), /提出しました/);
+  });
+  await a.srv.close();
+
+  const doc2 = form({ date: '2026-11-06' });
+  const b = await make(doc2, { entries: [] });
+  await test('保存に失敗したら入力欄を残し、提出したと表示しない', async () => {
+    b.srv.setFail(true);
+    await b.app.saveEntry();
+    assert.equal(doc2.els['input-activity'].value, '書き直した活動');
+    assert.ok(!b.toasts.some(t => /提出しました/.test(t)));
+    assert.match(b.toasts.at(-1), /サーバーに保存できませんでした/);
+  });
+  await test('失敗のあと、もう一度提出すると1件だけ保存される', async () => {
+    b.srv.setFail(false);
+    await b.app.saveEntry();
+    assert.equal([...b.srv.db.h_entries.keys()].filter(k => b.srv.get('h_entries', k).date === '2026-11-06').length, 1);
+    assert.match(b.toasts.at(-1), /提出しました/);
+  });
+  await b.srv.close();
+}
 finish();

@@ -3047,9 +3047,13 @@ function showView(v){
 // ==================================================
 // DATE HELPERS
 // ==================================================
+// 端末の時刻での YYYY-MM-DD（toISOString は世界標準時のため、朝9時前に前日になる）
+function localDateStr(d=new Date()){
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
 function setDefaultDate(){
-  const d=new Date();
-  document.getElementById('input-date').value=d.toISOString().split('T')[0];
+  document.getElementById('input-date').value=localDateStr();
   updateWeekday();
 }
 function updateWeekday(){
@@ -3097,8 +3101,6 @@ async function saveEntry(isDraft=false){
     guardian:document.getElementById('input-guardian').value,
     reflection:document.getElementById('input-reflection').value,
     episode:document.getElementById('input-episode').value,
-    confirmations:existing?.confirmations||[],
-    comments:existing?.comments||[],
     isDraft,
     savedAt:new Date().toISOString()
   };
@@ -3111,23 +3113,40 @@ async function saveEntry(isDraft=false){
      'absence','guardian','reflection','episode'
     ].forEach(key=>{if(!entry[key]&&existing[key])entry[key]=existing[key];});
   }
-  // ローカルに即時保存
-  entries=entries.filter(e=>e.id!==entry.id);
-  entries.push(entry);
-  entries.sort((a,b)=>b.date.localeCompare(a.date));
-  saveLocal();
-  renderYearTree();
-  renderYearTabs();
-  if(currentView==='entries') renderEntries();
+  // 端末に先に保存し、サーバーに届いてから完了を知らせる
+  const putLocal=()=>{
+    const cur=entries.find(e=>e.id===entry.id)||existing;
+    entries=entries.filter(e=>e.id!==entry.id);
+    entries.push({confirmations:[],comments:[],...cur,...entry});
+    entries.sort((a,b)=>b.date.localeCompare(a.date));
+    saveLocal();
+    renderYearTree();
+    renderYearTabs();
+    if(currentView==='entries') renderEntries();
+  };
+  putLocal();
+  const buttons=[...document.querySelectorAll('button[onclick^="saveEntry"]')];
+  buttons.forEach(b=>{b.disabled=true;});
+  try{
+    // 編集時は確認・コメント・既読を送らない（画面が古いと、他の人が付けた分を消してしまうため）
+    if(existing) await fsUpdateFields(COLL_ENTRIES,docId,{...entry,deleted:false});
+    else await fsSet(COLL_ENTRIES,docId,{...entry,confirmations:[],comments:[]});
+  }catch(e){
+    console.warn('Firebase save error:',e);
+    showToast('⚠️ サーバーに保存できませんでした。通信を確認して、もう一度お試しください',6000);
+    return;
+  }finally{
+    buttons.forEach(b=>{b.disabled=false;});
+  }
+  touchSync('entries');
+  if(currentUser?.name!==staff) return;
+  putLocal(); // 待っている間の同期で古い内容に戻っていた場合に備える
   if(isDraft){
     showToast('📝 下書きを保存しました（あなただけに表示されます）');
   }else{
     showToast('✅ 提出しました！');
-    clearInputForm();
+    if(document.getElementById('input-date').value===date) clearInputForm();
   }
-  // Firebaseにも非同期で同期
-  fsSet(COLL_ENTRIES,docId,entry).catch(e=>console.warn('Firebase save error:',e));
-  touchSync('entries');
 }
 function clearInputForm(){
   ['input-weekly-goal','input-daily-goal','input-activity','input-support',
@@ -4146,7 +4165,7 @@ function exportJSON(){
   const data=JSON.stringify({entries,users,notices},null,2);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
-  a.download='hoiku-backup-'+new Date().toISOString().split('T')[0]+'.json';
+  a.download='hoiku-backup-'+localDateStr()+'.json';
   a.click();
   showToast('📥 バックアップをダウンロードしました');
 }
@@ -5073,8 +5092,8 @@ function openExcelModal(){
   if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
   const today=new Date();
   const firstDay=new Date(today.getFullYear(),today.getMonth(),1);
-  document.getElementById('excel-date-from').value=firstDay.toISOString().split('T')[0];
-  document.getElementById('excel-date-to').value=today.toISOString().split('T')[0];
+  document.getElementById('excel-date-from').value=localDateStr(firstDay);
+  document.getElementById('excel-date-to').value=localDateStr(today);
   
   const list=document.getElementById('excel-staff-list');
   list.innerHTML=users.map(u=>`
