@@ -299,7 +299,7 @@ html.pre-auth #app{display:flex!important;}
   background:rgba(245,197,24,0.15);border:1px solid rgba(245,197,24,0.4);
   color:var(--sun);padding:5px 12px;border-radius:20px;
   font-size:12px;cursor:pointer;font-family:'M PLUS Rounded 1c',sans-serif;
-  transition:all 0.2s;font-weight:600;
+  transition:all 0.2s;font-weight:600;white-space:nowrap;
 }
 .btn-logout:hover{background:var(--sun);color:var(--green-dark);}
 
@@ -410,6 +410,31 @@ select{
 .confirm-pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--orange-light);color:#A85A0C;border:1px solid #F0C090;}
 .confirm-pill.done{background:var(--green-light);color:var(--green-dark);border-color:#A8D5AA;}
 .confirm-pills{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-bottom:6px;}
+
+/* ====== 記入状況 ====== */
+.st-card{max-width:520px;margin:0 auto;background:var(--white);border:1px solid rgba(234,217,176,0.6);border-radius:16px;box-shadow:var(--shadow);padding:16px;}
+.st-month,.st-who{display:flex;align-items:center;gap:12px;justify-content:space-between;font-size:17px;margin-bottom:12px;}
+.st-who{justify-content:flex-start;}
+.st-done{background:var(--green-light);color:var(--green-dark);}
+.st-draft{background:#FFF3C4;color:#7A5A00;}
+.st-missing{background:#FCE1DF;color:#B92B2B;}
+.st-off{background:#F3EFE6;color:#7d6c55;}
+.st-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.st-sum div{border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;}
+.st-sum strong{font-size:24px;margin:0 2px 0 6px;}
+.st-empty{padding:14px;margin-bottom:12px;border-radius:12px;background:var(--sun-light);text-align:center;font-size:14px;}
+.st-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.st-w{text-align:center;font-size:12px;font-weight:700;color:var(--text-light);}
+.st-day{border:none;border-radius:9px;min-height:54px;padding:3px 0;text-align:center;font-family:inherit;font-size:11px;line-height:1.35;}
+button.st-day{cursor:pointer;}
+.st-day i{display:block;font-style:normal;font-size:19px;font-weight:700;line-height:1.3;}
+.st-day.st-off i{font-size:12px;line-height:2;}
+.st-day.st-none{background:#fff;color:var(--text);border:1px dashed var(--border);}
+.st-day.today{outline:3px solid var(--sun);}
+.st-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:14px;}
+.st-legend b{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:6px;margin-right:5px;}
+.bottom-nav-inner.many .bnav-btn.active .bnav-icon-wrap{padding:3px 8px;}
+.bottom-nav-inner.many .bnav-label{letter-spacing:-0.02em;white-space:nowrap;}
 
 /* ====== ENTRIES ====== */
 .entry-grid{display:flex;flex-direction:column;gap:16px;}
@@ -1474,6 +1499,7 @@ select{
       <button class="app-header-nav-btn active" id="pcnav-entries" onclick="showView('entries')">
         📋 記録一覧 <span id="comment-badge-pc" style="display:none;background:var(--orange);color:white;border-radius:8px;padding:0 6px;font-size:10px;margin-left:2px;"></span>
       </button>
+      <button class="app-header-nav-btn" id="pcnav-status" onclick="showView('status')">📅 記入状況</button>
       <button class="app-header-nav-btn" id="pcnav-files" onclick="showView('files')">📁 年度別ファイル</button>
       <button class="app-header-nav-btn" id="pcnav-homediary" onclick="showView('homediary')">📓 ホーム日誌</button>
       <button class="app-header-nav-btn" id="pcnav-notices" onclick="showView('notices')">
@@ -1494,6 +1520,7 @@ select{
           <button class="snav-btn active" id="nav-input" onclick="showView('input')">✏️ 日誌入力</button>
         </div>
         <div class="sdivider"></div>
+        <button class="snav-btn" id="nav-status" onclick="showView('status')">📅 記入状況</button>
         <button class="snav-btn" id="nav-files" onclick="showView('files')">📁 年度別ファイル管理</button>
         <button class="snav-btn" id="nav-homediary" onclick="showView('homediary')">📓 ホーム日誌</button>
         <span class="sidebar-section-label">📁 年度別クイックリンク</span>
@@ -1783,6 +1810,9 @@ select{
           <div id="files-breadcrumb" class="files-breadcrumb"></div>
           <div id="files-content"></div>
         </div>
+
+        <!-- STATUS VIEW（職員=カレンダー / 管理者=一覧） -->
+        <div id="view-status" class="view" onclick="onStatusClick(event)"></div>
 
         <!-- USERS VIEW (admin only) -->
         <div id="view-users" class="view">
@@ -2355,6 +2385,7 @@ async function init(){
     if(currentView==='entries'){ renderEntries(); populatePcFilters(); }
     if(currentView==='notices') renderNotices();
     if(currentView==='users') renderUsersTable();
+    if(currentView==='status') renderStatusView();
   }).catch(e=>console.warn('startup sync error:',e));
 }
 // 起動時のFirebase同期（users / entries / notices / loginOrder を並列取得）
@@ -2685,6 +2716,7 @@ function stopAutoLogoutWatcher() {
 function logout(){
   stopAutoLogoutWatcher();
   currentUser=null;pinBuffer='';loginSelectedUser=null;
+  statusMonth='';statusUserId=null;
   localStorage.removeItem('ls_currentUser');
   localStorage.removeItem('ls_session');
   localStorage.removeItem('ls_lastActiveAt');
@@ -2727,7 +2759,7 @@ function onLogin(){
     document.body.classList.toggle('admin-user', isAdmin(u));
     updatePcAdminNav();
     cvFilter={year:null,staff:null};
-    const _validViews=['input','entries','files','notices','homediary'];
+    const _validViews=['input','entries','status','files','notices','homediary'];
     const _adminViews=['users','settings'];
     const _savedView=localStorage.getItem('ls_lastView');
     let _target;
@@ -2758,8 +2790,9 @@ function renderBottomNav(){
   const inner=document.getElementById('bnav-inner');
   if(!inner)return;
   const tabs=isAdmin(currentUser)
-    ?[{id:'entries',icon:'📋',label:'記録'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'files',icon:'📁',label:'年度別'},{id:'users',icon:'👥',label:'管理'},{id:'settings',icon:'⚙️',label:'設定'}]
-    :[{id:'input',icon:'✏️',label:'入力'},{id:'entries',icon:'📋',label:'記録'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'settings',icon:'⚙️',label:'設定'}];
+    ?[{id:'entries',icon:'📋',label:'記録'},{id:'status',icon:'📅',label:'記入状況'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'files',icon:'📁',label:'年度別'},{id:'users',icon:'👥',label:'管理'},{id:'settings',icon:'⚙️',label:'設定'}]
+    :[{id:'input',icon:'✏️',label:'入力'},{id:'entries',icon:'📋',label:'記録'},{id:'status',icon:'📅',label:'記入状況'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'settings',icon:'⚙️',label:'設定'}];
+  inner.classList.toggle('many',tabs.length>6);
   inner.innerHTML=tabs.map(t=>`
     <button class="bnav-btn" id="bnav-${t.id}" onclick="bnavTap('${t.id}')">
       <div class="bnav-icon-wrap" style="position:relative;">
@@ -2983,6 +3016,8 @@ function filesOpenStaff(year,staff){
 // VIEW SWITCHING
 // ==================================================
 function showView(v){
+  // 記入状況から開いた1日だけの絞り込みは、一覧を離れたら解除する
+  if(v!=='entries'&&statusDrill){ statusDrill=false; clearFilters(); }
   currentView=v;
   try{localStorage.setItem('ls_lastView',v);}catch(e){}
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
@@ -3003,7 +3038,8 @@ function showView(v){
     notices:['📢 お知らせ','園内連絡・共有事項'],
     users:['ユーザー管理','PIN・権限の設定'],
     settings:['設定','PINの変更・データ管理'],
-    homediary:['📓 ホーム日誌','ホームの活動記録']
+    homediary:['📓 ホーム日誌','ホームの活動記録'],
+    status:['📅 記入状況','日誌を書いた日・書いていない日']
   };
   const t=titles[v]||['',''];
   const tt=document.getElementById('topbar-title');
@@ -3045,6 +3081,11 @@ function showView(v){
     const ps = document.getElementById('setting-page-size');
     if(ps) ps.value = pageSize===Infinity ? 'all' : String(pageSize);
     renderDataStats();
+  }
+  if(v==='status'){
+    const ta=document.getElementById('topbar-actions');
+    if(ta) ta.innerHTML='';
+    renderStatusView();
   }
   if(v==='files'){
     // PC用：トップバーアクションをクリア
@@ -4483,6 +4524,108 @@ function closedCandidates(month,targets,index,offList,today){
 }
 
 // ==================================================
+// 記入状況の画面
+// ==================================================
+const STATUS_MARK={done:'○',draft:'△',missing:'×',off:'休','':''};
+const STATUS_NAME={done:'提出済み',draft:'下書き',missing:'未記入',off:'お休み','':''};
+const STATUS_LEGEND='<div class="st-legend">'+['done','draft','missing','off'].map(k=>`<span><b class="st-${k}">${STATUS_MARK[k]}</b>${STATUS_NAME[k]}</span>`).join('')+'</div>';
+let statusMonth='';      // 表示中の月 YYYY-MM（空なら今月）
+let statusUserId=null;   // 管理者がカレンダーで見ている職員
+let statusDrill=false;   // 記入状況から1日分だけの記録一覧を開いている間 true
+
+function statusMonthNav(month){
+  const [y,m]=month.split('-');
+  return `<div class="st-month"><button class="btn-secondary btn-sm" data-act="month" data-n="-1" aria-label="前の月">◀</button>
+    <strong>${y}年${Number(m)}月</strong>
+    <button class="btn-secondary btn-sm" data-act="month" data-n="1" aria-label="次の月">▶</button></div>`;
+}
+// readOnly: 管理者が職員のカレンダーを見る時。入力や下書きは開けない
+function statusCalendarHtml(user,month,readOnly){
+  const index=buildStatusIndex(entries), today=localDateStr();
+  const days=monthDates(month).map(d=>({d,...dayStatus(d,user,index,dayoff,today)}));
+  const count=k=>days.filter(x=>x.kind===k).length;
+  const cells=days.map(x=>{
+    const canWrite=!readOnly&&(x.kind==='missing'||x.kind===''&&x.d===today);
+    const act=x.kind==='done'?'open':x.kind==='draft'?(readOnly?'draftinfo':'draft'):canWrite?'write':'';
+    const mark=x.off?.kind==='holiday'?'祝':STATUS_MARK[x.kind];
+    const tag=act?'button':'div';
+    const label=x.off?x.off.label:STATUS_NAME[x.kind];
+    return `<${tag} class="st-day st-${x.kind||'none'}${x.d===today?' today':''}" data-act="${act}" data-date="${x.d}" data-user="${user.id}" title="${esc(label)}">${Number(x.d.slice(8))}<i>${mark}</i></${tag}>`;
+  }).join('');
+  const lead=new Date(month+'-01').getUTCDay();
+  return `<div class="st-card">
+    ${readOnly?`<div class="st-who"><button class="btn-secondary btn-sm" data-act="back">◀ 一覧へ戻る</button><strong>${esc(user.name)}</strong></div>`:''}
+    ${statusMonthNav(month)}
+    ${index.has(user.name)
+      ?`<div class="st-sum"><div class="st-missing">未記入<strong>${count('missing')}</strong>日</div><div class="st-draft">下書き<strong>${count('draft')}</strong>日</div></div>`
+      :'<div class="st-empty">まだ記録がありません</div>'}
+    <div class="st-cal">${['日','月','火','水','木','金','土'].map(w=>`<div class="st-w">${w}</div>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>
+    ${index.has(user.name)?STATUS_LEGEND:''}
+  </div>`;
+}
+function renderStatusView(){
+  const box=document.getElementById('view-status');
+  if(!box||!currentUser) return;
+  const month=statusMonth||localDateStr().slice(0,7);
+  const user=isAdmin(currentUser)?users.find(u=>u.id===statusUserId):currentUser;
+  const left=box.querySelector('.st-wrap')?.scrollLeft||0;
+  box.innerHTML=user?statusCalendarHtml(user,month,isAdmin(currentUser)):'';
+  const wrap=box.querySelector('.st-wrap');
+  if(wrap) wrap.scrollLeft=left;
+}
+function onStatusClick(ev){
+  const b=ev.target.closest('[data-act]');
+  if(!b) return;
+  const {act,date}=b.dataset;
+  const user=users.find(u=>u.id===b.dataset.user);
+  if(act==='month'){
+    const [y,m]=(statusMonth||localDateStr().slice(0,7)).split('-').map(Number);
+    statusMonth=localDateStr(new Date(y,m-1+Number(b.dataset.n),1)).slice(0,7);
+    renderStatusView();
+  }
+  else if(act==='back'){ statusUserId=null; renderStatusView(); }
+  else if(act==='write') openInputFor(date);
+  else if(act==='draft'){
+    const e=entries.find(x=>x.staff===currentUser.name&&x.date===date&&x.isDraft);
+    if(e&&confirmDiscardInput()) editEntry(e.id);
+  }
+  else if(act==='draftinfo') showToast('📝 下書きがあります（中身は本人だけが見られます）');
+  else if(act==='open'&&user) openEntryFor(user.name,date);
+}
+const INPUT_FIELDS={'input-weekly-goal':'weeklyGoal','input-daily-goal':'dailyGoal','input-activity':'activity','input-support':'support',
+  'input-main-activity':'mainActivity','input-absence':'absence','input-guardian':'guardian','input-reflection':'reflection','input-episode':'episode'};
+// 入力欄に、まだ保存していない文章があるか
+function hasUnsavedInput(){
+  const text=id=>document.getElementById(id).value||'';
+  const ids=Object.keys(INPUT_FIELDS);
+  if(!ids.some(id=>text(id).trim())) return false;
+  const saved=entries.find(e=>e.staff===currentUser.name&&e.date===document.getElementById('input-date').value);
+  return !saved||ids.some(id=>text(id)!==(saved[INPUT_FIELDS[id]]||''));
+}
+function confirmDiscardInput(){
+  return !hasUnsavedInput()||confirm('入力中の内容があります。消して別の日を開きますか？');
+}
+function openInputFor(date){
+  const el=document.getElementById('input-date');
+  if(el.value!==date){
+    if(!confirmDiscardInput()) return;
+    clearInputForm();
+    el.value=date;
+    updateWeekday();
+  }
+  showView('input');
+}
+function openEntryFor(staff,date){
+  clearFilters();
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
+  if(isAdmin(currentUser)){ populateStaffSearchSelect(); set('filter-staff-search',staff); }
+  set('filter-date-from',date);
+  set('filter-date-to',date);
+  statusDrill=true;
+  showView('entries');
+}
+
+// ==================================================
 // お休みの登録（管理者のみ）
 // ==================================================
 async function saveDayoff(rec){
@@ -4634,6 +4777,7 @@ async function pollData(){
         if(currentView==='homediary') renderHomeDiaryList();
       }
     }
+    if(currentView==='status'&&(needEntries||needDayoff||needUsers)) renderStatusView();
   }catch(e){ console.warn('poll error:',e); }
 }
 function startListeners(){
@@ -4647,6 +4791,7 @@ function startListeners(){
   if(isAdmin(currentUser)) populateStaffSearchSelect();
   // Firebaseと非同期同期（失敗してもOK）
   pollData().then(()=>{
+    if(!currentUser) return;
     renderYearTree();
     renderYearTabs();
     if(currentView==='entries'){

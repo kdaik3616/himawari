@@ -81,6 +81,50 @@ const eq = assert.deepEqual;
     eq(closedCandidates('2026-11', [A], idx, [{ id: 'l', type: 'leave', userId: 'ua', date: '2026-11-24' }], today), []);
   });
 }
+// ===== 職員のカレンダー =====
+{
+  const me = { id: 'ua', name: '先生<b>', role: 'senior' };
+  const E = (id, date, isDraft = false, staff = me.name) => ({ id, staff, date, isDraft, activity: '保存済み' });
+  const els = {};
+  const document = { getElementById: id => els[id] ??= { value: '' } };
+  let answer = false, asked = 0; const views = [];
+  const app = loadFunctions(['statusCalendarHtml', 'openInputFor', 'localDateStr'], {
+    currentUser: me, users: [me], entries: [E(1, '2026-11-02'), E(2, '2026-11-06', true)], dayoff: [], document,
+    confirm: () => { asked++; return answer; }, showView: v => views.push(v), updateWeekday(){} });
+  const cell = (html, date) => html.match(new RegExp(`<(button|div)[^>]*data-date="${date}"[^>]*>`));
+  await test('カレンダーに未記入と下書きの日数が出る', () => {
+    const h = app.statusCalendarHtml(me, '2026-11', false);
+    assert.match(h, /未記入<strong>17<\/strong>日/); assert.match(h, /下書き<strong>1<\/strong>日/);
+  });
+  await test('自分の未記入の日は押せる。閲覧のみなら押せない', () => {
+    assert.equal(cell(app.statusCalendarHtml(me, '2026-11', false), '2026-11-12')[1], 'button');
+    assert.equal(cell(app.statusCalendarHtml(me, '2026-11', true), '2026-11-12')[1], 'div');
+  });
+  await test('祝日は「祝」と出る', () => assert.match(app.statusCalendarHtml(me, '2026-11', false), /data-date="2026-11-03"[^>]*>3<i>祝/));
+  await test('氏名を HTML として扱わない', () => assert.ok(!app.statusCalendarHtml(me, '2026-11', true).includes('<b>')));
+  await test('記録が1件もない先生には日数の代わりに案内を出す', () => {
+    const h = app.statusCalendarHtml({ id: 'x', name: '新任', role: 'junior' }, '2026-11', false);
+    assert.match(h, /まだ記録がありません/); assert.ok(!h.includes('×'));
+  });
+  await test('入力中の文章があり、確認を断ると何も変えない', () => {
+    els['input-date'] = { value: '2026-11-10' }; els['input-activity'] = { value: '書きかけ' };
+    app.openInputFor('2026-11-12');
+    eq([els['input-date'].value, els['input-activity'].value, views.length, asked], ['2026-11-10', '書きかけ', 0, 1]);
+  });
+  await test('確認して進むと、入力欄を空にしてその日付を開く', () => {
+    answer = true; app.openInputFor('2026-11-12');
+    eq([els['input-date'].value, els['input-activity'].value, views], ['2026-11-12', '', ['input']]);
+  });
+  await test('保存済みと同じ内容なら確認しない', () => {
+    asked = 0; els['input-date'].value = '2026-11-06'; els['input-activity'].value = '保存済み';
+    app.openInputFor('2026-11-12'); assert.equal(asked, 0);
+  });
+  await test('同じ日付の書きかけは、消さずに入力画面を開く', () => {
+    asked = 0; els['input-activity'].value = '書きかけ'; app.openInputFor('2026-11-12');
+    eq([asked, els['input-activity'].value], [0, '書きかけ']);
+  });
+}
+
 // ===== お休みデータの保存と同期 =====
 {
   const quiet = { warn(){}, error(){}, log(){} }, noop = () => {};
