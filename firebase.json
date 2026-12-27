@@ -12,6 +12,8 @@
       "firestore.rules",
       "storage.rules",
       "cors.json",
+      "docs/**",
+      "tests/**",
       ".git/**",
       ".claude/**"
     ]
