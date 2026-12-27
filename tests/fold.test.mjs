@@ -13,7 +13,7 @@ const make = (over = {}) => {
     users: [], currentUser: { id: 'u1', name: '園長', role: 'principal' },
     entries: [{ id: 1, staff: '先生A', date: '2026-11-05', weather: '晴', fiscalYear: 2026, activity: '<b>どんぐり拾い</b>', reflection: '最後の一文', comments: [{ userName: '園長', role: 'principal', text: 'よい', createdAt: '2026-11-05T09:00:00Z' }] },
       { id: 2, staff: '先生B', date: '2026-11-05', weather: '晴', fiscalYear: 2026 }],
-    clearFilters: noop, populateStaffSearchSelect: noop, showView: noop, saveLocal: noop, renderEntries: noop, showToast: noop, touchSync: noop, fsUpdateField: async () => {}, ...over });
+    clearFilters: noop, populateStaffSearchSelect: noop, showView: noop, saveLocal: noop, renderEntries: noop, showToast: noop, touchSync: noop, fsUpdateFields: async () => {}, ...over });
   const card = i => app.renderEntryCard(app.ctx.entries[i]);
   const folded = i => /class="entry-card [^"]*folded/.test(card(i));
   return { app, els, card, folded };

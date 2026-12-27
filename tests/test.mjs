@@ -149,27 +149,27 @@ test('isAdmin: null は管理者でない', () => {
 // SECTION 4: canViewEntry() — 主任は自分の記録のみ
 // ================================================================
 
-const eOwn={staff:'田中',date:'2026-01-01'};
-const eOther={staff:'鈴木',date:'2026-01-02'};
+const eOwn={staffId:'t',staff:'田中',date:'2026-01-01'};
+const eOther={staffId:'s',staff:'鈴木',date:'2026-01-02'};
 
 test('canViewEntry: principal は全員の記録を閲覧可', () => {
-  assert.ok(canViewEntry({role:'principal',name:'園長'},eOther));
+  assert.ok(canViewEntry({role:'principal',name:'園長',id:'u1'},eOther));
 });
 test('canViewEntry: vice_principal は全員の記録を閲覧可', () => {
-  assert.ok(canViewEntry({role:'vice_principal',name:'副園長'},eOther));
+  assert.ok(canViewEntry({role:'vice_principal',name:'副園長',id:'u2'},eOther));
 });
 test('canViewEntry: head_teacher は自分の記録のみ (STEP5修正)', () => {
-  assert.ok(canViewEntry({role:'head_teacher',name:'田中'},eOwn));
-  assert.ok(!canViewEntry({role:'head_teacher',name:'田中'},eOther));
+  assert.ok(canViewEntry({role:'head_teacher',name:'田中',id:'t'},eOwn));
+  assert.ok(!canViewEntry({role:'head_teacher',name:'田中',id:'t'},eOther));
 });
 test('canViewEntry: senior は自分の記録のみ', () => {
-  assert.ok(canViewEntry({role:'senior',name:'田中'},eOwn));
-  assert.ok(!canViewEntry({role:'senior',name:'田中'},eOther));
+  assert.ok(canViewEntry({role:'senior',name:'田中',id:'t'},eOwn));
+  assert.ok(!canViewEntry({role:'senior',name:'田中',id:'t'},eOther));
 });
 
 test('isAdmin: 顧問も管理者', () => assert.ok(isAdmin({role:'advisor'})));
 test('canViewEntry: 他人の下書きは園長にも見せない', () =>
-  assert.equal(canViewEntry({role:'principal',name:'園長'},{staff:'先生A',isDraft:true}), false));
+  assert.equal(canViewEntry({role:'principal',name:'園長',id:'u1'},{staffId:'ua',staff:'先生A',isDraft:true}), false));
 
 // ================================================================
 // SECTION 5: Bug① 修正 — addUser/deleteUser の即時ローカル更新
