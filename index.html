@@ -473,6 +473,20 @@ button.st-day{cursor:pointer;}
 .badge-year{background:var(--sky-light);color:#1A6A9A;border:1px solid #A0D4EE;}
 .entry-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
 .entry-body{padding:16px;}
+.entry-card.folded .entry-body{display:none;}
+.entry-toggle{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;
+  background:var(--white);border:none;cursor:pointer;text-align:left;font-family:inherit;font-size:13px;color:var(--text);
+}
+.entry-toggle:hover{background:var(--sun-light);}
+.entry-preview{flex:1;min-width:0;line-height:1.6;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.entry-preview.empty{color:var(--warm-gray);}
+.entry-cmt-count{font-size:12px;color:var(--warm-gray);white-space:nowrap;}
+.entry-toggle-label{margin-left:auto;font-size:12px;font-weight:700;color:var(--green-dark);white-space:nowrap;}
+.entry-toggle-label::after{content:'▼ 全文を見る';}
+[aria-expanded="true"]>.entry-toggle-label::after{content:'▲ たたむ';}
+.entry-card:not(.folded) .entry-preview,.entry-card:not(.folded) .entry-cmt-count{display:none;}
+.entry-card:not(.folded) .entry-toggle{border-bottom:1px solid var(--border);}
 
 .report-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
 .report-field.full{grid-column:1/-1;}
@@ -1166,6 +1180,8 @@ button.st-day{cursor:pointer;}
     max-width:200px;overflow:hidden;
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
   }
+  .entry-table tr.expanded .cell-truncate{display:block;white-space:pre-wrap;}
+  .entry-table .entry-toggle{width:auto;min-height:32px;padding:4px 0;background:none;}
   .entry-table .td-date{min-width:110px;font-weight:700;color:var(--green-dark);}
   .entry-table .td-staff{min-width:80px;}
   .entry-table .td-actions{min-width:100px;white-space:nowrap;}
@@ -2683,6 +2699,7 @@ function logout(){
   stopAutoLogoutWatcher();
   currentUser=null;pinBuffer='';loginSelectedUser=null;
   statusMonth='';statusUserId=null;
+  closeAllEntries();
   localStorage.removeItem('ls_currentUser');
   localStorage.removeItem('ls_session');
   localStorage.removeItem('ls_lastActiveAt');
@@ -3338,6 +3355,28 @@ function showMoreEntries(){
 }
 
 const DRAFT_BADGE='<span style="font-size:11px;padding:2px 8px;background:#fff3cd;border:1px solid #ffc107;border-radius:10px;color:#856404;">📝 下書き</span>';
+// 記録一覧で全文を開いている日誌。描き直しても開いたままにするため番号で覚える
+const openEntryIds=new Set();
+function toggleEntry(id){
+  const key=String(id), open=!openEntryIds.has(key);
+  open?openEntryIds.add(key):openEntryIds.delete(key);
+  // 書きかけのコメントを消さないよう、描き直さずに表示だけ切り替える
+  [['card-','folded',!open],['row-','expanded',open]].forEach(([prefix,cls,on])=>{
+    const el=document.getElementById(prefix+id);
+    if(!el) return;
+    el.classList.toggle(cls,on);
+    el.querySelector('.entry-toggle')?.setAttribute('aria-expanded',String(open));
+  });
+}
+function closeAllEntries(){ openEntryIds.clear(); }
+function entryToggleHtml(e){
+  const text=e.activity||e.mainActivity||e.dailyGoal||e.reflection||e.episode||'', n=(e.comments||[]).length;
+  return `<button class="entry-toggle" aria-expanded="${openEntryIds.has(String(e.id))}" onclick="toggleEntry(${e.id})">
+      <span class="entry-preview ${text?'':'empty'}">${text?esc(text.slice(0,160)):'（記録なし）'}</span>
+      ${n&&!e.isDraft?`<span class="entry-cmt-count">💬 ${n}</span>`:''}
+      <span class="entry-toggle-label"></span>
+    </button>`;
+}
 function renderEntryCard(e){
   const wx=WX[e.weather]||'';
   const confirmed=confirmState(e,users).complete;
@@ -3364,7 +3403,7 @@ const adminActions = `
         : ''}
 `;
   return `
-  <div class="entry-card ${confirmed?'':'unconfirmed'}" id="card-${e.id}">
+  <div class="entry-card ${confirmed?'':'unconfirmed'} ${openEntryIds.has(String(e.id))?'':'folded'}" id="card-${e.id}">
     <div class="entry-card-header">
       <div style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" class="echeck" data-id="${e.id}" onchange="updateSelUI()" style="width:auto;margin:0;cursor:pointer;">
@@ -3383,6 +3422,7 @@ const adminActions = `
         ${adminActions}
       </div>
     </div>
+    ${entryToggleHtml(e)}
     <div class="entry-body">
       ${e.weeklyGoal?`<div class="weekly-goal"><div class="wg-label">🎯 週のねらい</div>${esc(e.weeklyGoal)}</div>`:''}
       <div class="report-grid">
@@ -4276,9 +4316,10 @@ function renderEntriesTable(filtered){
     const wx=WX[e.weather]||'';
     const d=new Date(e.date);
     const days=['日','月','火','水','木','金','土'];
-    return `<tr class="${confirmed?'confirmed':'unconfirmed'}">
+    const open=openEntryIds.has(String(e.id));
+    return `<tr class="${confirmed?'confirmed':'unconfirmed'}${open?' expanded':''}" id="row-${e.id}">
       <td style="text-align:center;"><input type="checkbox" class="echeck" data-id="${e.id}" onchange="updateSelUI()" style="width:auto;cursor:pointer;"></td>
-      <td class="td-date">${d.getMonth()+1}/${d.getDate()}<br><span style="font-size:11px;color:var(--warm-gray)">${days[d.getDay()]}</span>${e.isDraft?'<br>'+DRAFT_BADGE:''}</td>
+      <td class="td-date">${d.getMonth()+1}/${d.getDate()}<br><span style="font-size:11px;color:var(--warm-gray)">${days[d.getDay()]}</span>${e.isDraft?'<br>'+DRAFT_BADGE:''}<br><button class="entry-toggle" aria-expanded="${open}" onclick="toggleEntry(${e.id})"><span class="entry-toggle-label"></span></button></td>
       <td class="td-staff"><span class="badge badge-sage">${e.staff}</span><br><span style="font-size:11px;color:var(--warm-gray)">${wx}${e.weather}</span></td>
       <td><div class="cell-truncate">${esc(e.weeklyGoal)||'—'}</div></td>
       <td><div class="cell-truncate">${esc(e.activity)||'—'}</div></td>
@@ -4600,6 +4641,8 @@ function openEntryFor(staff,date){
   set('filter-date-from',date);
   set('filter-date-to',date);
   statusDrill=true;
+  // 見たい1日を選んで来ているので、最初から全文を開いておく
+  entries.filter(e=>e.staff===staff&&e.date===date).forEach(e=>openEntryIds.add(String(e.id)));
   showView('entries');
 }
 
@@ -5126,6 +5169,7 @@ async function markCommentRead(eid){
   if(!e) return;
   const newMap={...(e.commentReadBy||{}), [currentUser.id]:(e.comments||[]).length};
   e.commentReadBy=newMap;
+  openEntryIds.add(String(eid)); // たたんだままだとコメントが見えないため開く
   saveLocal();
   renderEntries();
   try{
