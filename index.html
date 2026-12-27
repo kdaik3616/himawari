@@ -2077,12 +2077,12 @@ async function fsGetAll(coll,{strict=false}={}){
     }while(pageToken);
     return all;
   }catch(e){
-    if(strict) throw e;
     if(e instanceof TypeError){
       _showFbConnError('Firestoreへの接続に失敗しました。ネットワーク・DNS・広告ブロッカーを確認してください');
-    }else{
+    }else if(!strict){
       console.warn('[fsGetAll] error:',coll,e);
     }
+    if(strict) throw e;
     return [];
   }
 }
@@ -2099,12 +2099,15 @@ async function fetchUsers(){
   return data;
 }
 
+// 取得に失敗した時は null（一部だけ取れた場合も、全件と取り違えないよう失敗として扱う）
 async function fetchEntries(){
   try{
     const cached=JSON.parse(localStorage.getItem('cache_h_entries')||'null');
     if(cached&&cached.timestamp&&Date.now()-cached.timestamp<600000) return cached.data.filter(x=>!x.deleted);
   }catch(e){}
-  const data=await fsGetAll(COLL_ENTRIES);
+  let data;
+  try{ data=await fsGetAll(COLL_ENTRIES,{strict:true}); }
+  catch(e){ console.warn('entries fetch error:',e); return null; }
   if(data.length){
     try{localStorage.setItem('cache_h_entries',JSON.stringify({data,timestamp:Date.now()}));}catch(e){}
   }
@@ -2320,13 +2323,7 @@ async function init(){
   // まずlocalStorageから即時読み込み（確実）
   loadLocal();
   // 前回の同期メタを復元（ログイン直後の全件取り直しを省く）
-  try{
-    const sm=JSON.parse(localStorage.getItem('ls_syncMeta')||'null');
-    if(sm&&typeof sm==='object') Object.assign(localSyncMeta,sm);
-  }catch(e){}
-  // ホーム日誌は起動時にローカルから復元していないため、初回ポーリングで必ず取得する
-  localSyncMeta.homediary=0;
-  if(!localStorage.getItem('ls_dayoff')) localSyncMeta.dayoff=0;
+  restoreSyncMeta();
   // 端末にユーザーが1人もいない初回だけは同期を待ってからログイン画面を出す
   if(!users.length){
     await syncOnStartup();
@@ -2350,6 +2347,15 @@ async function init(){
     if(currentView==='status') renderStatusView();
   }).catch(e=>console.warn('startup sync error:',e));
 }
+function restoreSyncMeta(){
+  try{
+    const sm=JSON.parse(localStorage.getItem('ls_syncMeta')||'null');
+    if(sm&&typeof sm==='object') Object.assign(localSyncMeta,sm);
+  }catch(e){}
+  // ホーム日誌は起動時にローカルから復元しておらず、お休みは端末の容量不足で古いまま残ることがあるため、初回ポーリングで必ず取得する
+  localSyncMeta.homediary=0;
+  localSyncMeta.dayoff=0;
+}
 // 起動時のFirebase同期（users / entries / notices / loginOrder を並列取得）
 async function syncOnStartup(){
   const ORDER_ERR={};
@@ -2362,7 +2368,7 @@ async function syncOnStartup(){
     ]);
     if(fu.length){ users=fu; saveLocal(); }
     else if(!users.length){ await initDefaultUsersDb(); }
-    if(fe.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); }
+    if(fe?.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); }
     if(fn.length){ notices=fn.filter(n=>n.title&&n.authorName&&n.createdAt); notices.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')); saveLocal(); }
     // 並び順（旧localStorage値があれば移行して削除）
     if(orderDoc!==ORDER_ERR){
@@ -3051,6 +3057,7 @@ function fmtDt(isoStr){
 // ==================================================
 // SAVE ENTRY
 // ==================================================
+let _unsentEntry=null; // 送信に失敗した新しい日誌の番号（再提出で二重に作らないため）
 async function saveEntry(isDraft=false){
   isDraft=!!isDraft;
   const date=document.getElementById('input-date').value;
@@ -3059,7 +3066,11 @@ async function saveEntry(isDraft=false){
   const existing=entries.find(e=>e.staff===staff&&e.date===date);
   // isDraft がない既存データは提出済み扱い
   if(isDraft&&existing&&!existing.isDraft){showToast('⚠️ 提出済みの記録は下書きに戻せません');return;}
-  const docId=String(existing?.id||Date.now());
+  const unsentKey=staff+'|'+date;
+  const docId=String(existing?.id||(_unsentEntry?.key===unsentKey?_unsentEntry.id:Date.now()));
+  const inputIds=Object.keys(INPUT_FIELDS);
+  const typed=()=>JSON.stringify(inputIds.map(id=>document.getElementById(id).value));
+  const sent=typed();
   const entry={
     id:Number(docId),staff,date,
     weekday:document.getElementById('input-weekday').value,
@@ -3086,7 +3097,7 @@ async function saveEntry(isDraft=false){
      'absence','guardian','reflection','episode'
     ].forEach(key=>{if(!entry[key]&&existing[key])entry[key]=existing[key];});
   }
-  // 端末に先に保存し、サーバーに届いてから完了を知らせる
+  // サーバーに届いてから手元の一覧に入れる（届く前に入れると、失敗しても「書いた日」に見えてしまう）
   const putLocal=()=>{
     const cur=entries.find(e=>e.id===entry.id)||existing;
     entries=entries.filter(e=>e.id!==entry.id);
@@ -3097,13 +3108,16 @@ async function saveEntry(isDraft=false){
     renderYearTabs();
     if(currentView==='entries') renderEntries();
   };
-  putLocal();
   const buttons=[...document.querySelectorAll('button[onclick^="saveEntry"]')];
   buttons.forEach(b=>{b.disabled=true;});
   try{
     // 編集時は確認・コメント・既読を送らない（画面が古いと、他の人が付けた分を消してしまうため）
     if(existing) await fsUpdateFields(COLL_ENTRIES,docId,{...entry,deleted:false});
-    else await fsSet(COLL_ENTRIES,docId,{...entry,confirmations:[],comments:[]});
+    else{
+      _unsentEntry={key:unsentKey,id:docId};
+      await fsSet(COLL_ENTRIES,docId,{...entry,confirmations:[],comments:[]});
+      _unsentEntry=null;
+    }
   }catch(e){
     console.warn('Firebase save error:',e);
     showToast('⚠️ サーバーに保存できませんでした。通信を確認して、もう一度お試しください',6000);
@@ -3113,12 +3127,13 @@ async function saveEntry(isDraft=false){
   }
   touchSync('entries');
   if(currentUser?.name!==staff) return;
-  putLocal(); // 待っている間の同期で古い内容に戻っていた場合に備える
+  putLocal();
   if(isDraft){
     showToast('📝 下書きを保存しました（あなただけに表示されます）');
   }else{
     showToast('✅ 提出しました！');
-    if(document.getElementById('input-date').value===date) clearInputForm();
+    // 送信中に書き足された文章は消さない
+    if(document.getElementById('input-date').value===date&&typed()===sent) clearInputForm();
   }
 }
 function clearInputForm(){
@@ -3231,7 +3246,7 @@ function renderEntries(){
   if(!entries.length && currentUser){
     c.innerHTML=`<div class="no-data"><div class="no-data-icon">🔄</div><div class="no-data-text">読み込み中...</div></div>`;
     fetchEntries().then(fe=>{
-      if(fe.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); renderEntries(); }
+      if(fe?.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); renderEntries(); }
     }).catch(()=>{});
     return;
   }
@@ -4658,7 +4673,7 @@ async function pollData(){
 
     // ④ localSyncMeta を更新
     if(syncDoc){
-      if(needEntries&&ne.length) localSyncMeta.entries = syncDoc.entries; // 取得失敗（空）なら次回やり直す
+      if(ne)            localSyncMeta.entries   = syncDoc.entries; // 取得に失敗したら次回やり直す
       if(needNotices)   localSyncMeta.notices   = syncDoc.notices;
       if(needHomediary) localSyncMeta.homediary = syncDoc.homediary;
       if(needUsers)     localSyncMeta.users     = syncDoc.users;
@@ -4774,7 +4789,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261002-002';
+const APP_VERSION = '20261227-001'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;

@@ -76,7 +76,7 @@ const ids = srv => srv.get('h_entries', 1).confirmations.map(c => c.userId);
   const { srv, app } = await setup(['pollData'], { sync: { entries: 300 }, globals: {
     entries: [ENTRY], users: [], notices: [], homeDiaryEntries: [], loginOrder: null, currentView: 'entries', knownNoticeIds: null,
     saveLocal: noop, renderYearTree: noop, renderEntries: noop, populatePcFilters: noop, isCommentInputActive: () => false,
-    fetchEntries: async () => [] } });
+    fetchEntries: async () => null } });
   await test('日誌の取得に失敗したら同期済みにしない', async () => {
     await app.pollData();
     assert.equal(app.ctx.localSyncMeta.entries, 100);
@@ -160,5 +160,62 @@ const ids = srv => srv.get('h_entries', 1).confirmations.map(c => c.userId);
     assert.match(b.toasts.at(-1), /提出しました/);
   });
   await b.srv.close();
+}
+
+{
+  const noop = () => {};
+  const els = { 'input-date': { value: '2026-11-06' }, 'input-activity': { value: '書いた活動' } };
+  const doc = { getElementById: id => els[id] ??= { value: '' }, querySelectorAll: () => [] };
+  const { srv, app, toasts } = await setup(['saveEntry', 'hasUnsavedInput', 'buildStatusIndex'], { globals: { document: doc, entries: [],
+    currentUser: { id: 'ua', name: '先生A', role: 'senior' }, currentView: 'input', saveLocal: noop, renderYearTree: noop, renderYearTabs: noop, renderEntries: noop } });
+  await test('送信中と失敗後は、まだ保存していない文章として扱う', async () => {
+    srv.setFail(true);
+    const p = app.saveEntry();
+    assert.equal(app.hasUnsavedInput(), true);
+    await p;
+    assert.equal(app.hasUnsavedInput(), true);
+    assert.equal(app.ctx.entries.length, 0); // 記入状況で ○ にしない
+  });
+  await test('応答だけ届かなかった場合に再提出しても二重にならない', async () => {
+    srv.setFail(false);
+    const real = app.ctx.fetch;
+    app.ctx.fetch = async (u, o) => { const r = await real(u, o); if (o?.method === 'PATCH') throw new TypeError('切断'); return r; };
+    await app.saveEntry();
+    app.ctx.fetch = real;
+    await new Promise(r => setTimeout(r, 5));
+    await app.saveEntry();
+    assert.equal([...srv.db.h_entries.keys()].filter(k => srv.get('h_entries', k).date === '2026-11-06').length, 1);
+    assert.match(toasts.at(-1), /提出しました/);
+  });
+  await test('送信中に書き足した文章は消えない', async () => {
+    els['input-date'].value = '2026-11-09'; els['input-activity'].value = '最初の文章';
+    const p = app.saveEntry();
+    els['input-activity'].value = '最初の文章と続き';
+    await p;
+    assert.equal(els['input-activity'].value, '最初の文章と続き');
+  });
+  await srv.close();
+}
+{
+  const { srv, app } = await setup(['fetchEntries'], { globals: { document: { getElementById: () => null } } });
+  for (let i = 2; i <= 301; i++) srv.db.h_entries.set(String(i), srv.db.h_entries.get('1'));
+  const real = app.ctx.fetch;
+  await test('日誌の取得が途中で失敗したら、一部だけを全件として扱わない', async () => {
+    app.ctx.fetch = async (u, o) => String(u).includes('pageToken') ? new Response('{}', { status: 503 })
+      : new Response(JSON.stringify({ ...await (await real(u, o)).json(), nextPageToken: 'x' }));
+    assert.equal(await app.fetchEntries(), null);
+    assert.equal(app.ctx.localStorage.getItem('cache_h_entries'), null);
+  });
+  await srv.close();
+}
+{
+  const store = memoryStorage();
+  store.setItem('ls_syncMeta', JSON.stringify({ entries: 5, dayoff: 9, homediary: 7 }));
+  store.setItem('ls_dayoff', '[]');
+  const app = loadFunctions(['restoreSyncMeta'], { localStorage: store, localSyncMeta: { entries: 0, dayoff: 0, homediary: 0 } });
+  await test('お休みとホーム日誌は起動のたびに取り直す', () => {
+    app.restoreSyncMeta();
+    assert.deepEqual({ ...app.ctx.localSyncMeta }, { entries: 5, dayoff: 0, homediary: 0 });
+  });
 }
 finish();

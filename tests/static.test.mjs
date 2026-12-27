@@ -1,4 +1,5 @@
 // コード全体の点検: 呼び先のない処理・使われていない宣言・Excel 出力
+import { readFileSync } from 'fs';
 import assert from 'assert/strict';
 import { readApp, topLevelDeclarations, loadFunctions, makeRunner } from './helpers/app.mjs';
 
@@ -20,6 +21,11 @@ await test('使われていない最上位の宣言がない', () => {
 });
 await test('使っていない html2pdf を読み込まない', () => assert.ok(!html.includes('html2pdf')));
 await test('廃止した年度パネルが残っていない', () => assert.ok(!/year-panel|YearPanel|yp-close/.test(html)));
+
+await test('画面の版とキャッシュの版が同じ（開いたままの端末に更新案内を出すため）', () => {
+  const sw = readFileSync(new URL('../service-worker.js', import.meta.url), 'utf8');
+  assert.equal('himawari-' + script.match(/APP_VERSION = '([^']+)'/)[1], sw.match(/CACHE_NAME = '([^']+)'/)[1]);
+});
 
 await test('Excel: 確認者・投稿者・役職の名前が正しく出る', () => {
   const at = '2026-11-06T03:00:00.000Z';
