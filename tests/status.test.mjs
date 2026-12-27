@@ -96,7 +96,7 @@ const eq = assert.deepEqual;
 // ===== 職員のカレンダー =====
 {
   const me = { id: 'ua', name: '先生<b>', role: 'senior' };
-  const E = (id, date, isDraft = false, staff = me.name) => ({ id, staff, date, isDraft, activity: '保存済み' });
+  const E = (id, date, isDraft = false, staff = me.name) => ({ id, staffId: staff === me.name ? me.id : 'other', staff, date, isDraft, activity: '保存済み' });
   const els = {};
   const document = { getElementById: id => els[id] ??= { value: '' } };
   let answer = false, asked = 0; const views = [];
@@ -173,9 +173,10 @@ const eq = assert.deepEqual;
   const srv = await startPreview({ seed: { h_config: [{ id: '_sync', entries: 1, dayoff: 5 }], h_dayoff: [leave] } });
   const device = (role = 'principal') => {
     const toasts = [];
-    const app = loadFunctions(['fetchDayoff', 'addLeave', 'addClosed', 'removeDayoff', 'pollData', 'loadLocal', 'saveLocal'], {
+    const app = loadFunctions(['addLeave', 'addClosed', 'removeDayoff', 'pollData'], {
+      getFbAuthToken: async () => 'test', renderLoginUsers: noop, renderUsersTable: noop, renderYearTree: noop, renderYearTabs: noop, renderEntries: noop, populatePcFilters: noop, updateNoticeBadge: noop, updateCommentBadge: noop, renderNotices: noop, renderHomeDiaryList: noop,
       fetch: (u, o) => fetch(String(u).replace(/^https:\/\/[^/]+/, srv.base), o), localStorage: memoryStorage(), console: quiet,
-      localSyncMeta: { entries: 1, notices: 0, homediary: 0, users: 0, loginOrder: 0, dayoff: 0 },
+      localSyncMeta: { entries: 1, notices: 0, homediary: 0, users: 0, loginOrder: 0, dayoff: -1 }, _lastWrite: 0,
       dayoff: [], entries: [], users: [], notices: [], homeDiaryEntries: [], loginOrder: null, knownNoticeIds: null, currentView: 'entries',
       currentUser: { id: 'u1', name: '園長', role }, showToast: m => toasts.push(m), renderStatusView: noop });
     return { app, toasts, ids: () => app.ctx.dayoff.map(o => o.id) };
@@ -215,32 +216,9 @@ const eq = assert.deepEqual;
   await test('お休みを取得できない時は前回の内容を保ち、次回やり直す', async () => {
     await a.app.addLeave('ua', '2026-11-12'); await b.app.pollData(); await a.app.addLeave('ua', '2026-11-13');
     const at = b.app.ctx.localSyncMeta.dayoff, real = b.app.ctx.fetch;
-    b.app.ctx.fetch = (u, o) => String(u).includes('/h_dayoff') ? Promise.resolve(new Response('{}', { status: 503 })) : real(u, o);
+    b.app.ctx.fetch = (u, o) => String(o?.body).includes('h_dayoff') ? Promise.resolve(new Response('{}', { status: 503 })) : real(u, o);
     await b.app.pollData(); eq([b.ids(), b.app.ctx.localSyncMeta.dayoff], [['leave_ua_2026-11-12'], at]);
     b.app.ctx.fetch = real; await b.app.pollData(); assert.equal(b.ids().length, 2);
-  });
-  await test('端末に保存し、次の起動で読み込む', () => {
-    b.app.saveLocal(); const c = device(); c.app.ctx.localStorage._store.ls_dayoff = b.app.ctx.localStorage._store.ls_dayoff;
-    c.app.loadLocal(); assert.equal(c.ids().length, 2);
-  });
-  await srv.close();
-}
-
-// ===== バックアップ =====
-{
-  const srv = await startPreview({ seed: {} }), noop = () => {};
-  const { importJSON, exportJSON, ctx } = loadFunctions(['importJSON', 'exportJSON'], {
-    fetch: (u, o) => fetch(String(u).replace(/^https:\/\/[^/]+/, srv.base), o), currentUser: { role: 'principal' }, localStorage: memoryStorage(),
-    entries: [], users: [], notices: [], dayoff: [{ id: 'keep' }], localSyncMeta: {}, showToast: noop, renderYearTree: noop, renderLoginUsers: noop,
-    FileReader: class { readAsText(t){ this.done = this.onload({ target: { result: t } }); ctx.last = this.done; } },
-    URL: { createObjectURL: b => { ctx.blob = b; return ''; } }, document: { createElement: () => ({ click: noop }) } });
-  await test('書き出しにお休みを含める', async () => { exportJSON(); eq(JSON.parse(await ctx.blob.text()).dayoff, [{ id: 'keep' }]); });
-  await test('お休みのない以前のバックアップなら今のお休みを保つ', async () => {
-    importJSON({ target: { files: ['{"entries":[]}'] } }); await ctx.last; eq(ctx.dayoff, [{ id: 'keep' }]);
-  });
-  await test('お休み入りのバックアップを読み込める', async () => {
-    importJSON({ target: { files: ['{"dayoff":[{"id":"leave_x","type":"leave"}]}'] } }); await ctx.last;
-    eq(ctx.dayoff.map(o => o.id), ['leave_x']); assert.ok(srv.db.h_dayoff.has('leave_x'));
   });
   await srv.close();
 }

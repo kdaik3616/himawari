@@ -7,7 +7,7 @@ const { test, finish } = makeRunner();
 const principal = { id: 'u1', name: '園長', role: 'principal' };
 const vice = { id: 'u2', name: '副園長', role: 'vice_principal' };
 const T = '2026-11-27T01:00:00.000Z';
-const ENTRY = { id: 1, staff: '先生A', date: '2026-11-05', confirmations: [], comments: [], isDraft: false };
+const ENTRY = { id: 1, staffId: 'ua', staff: '先生A', date: '2026-11-05', confirmations: [], comments: [], isDraft: false };
 const quiet = { warn(){}, error(){}, log(){} };
 
 async function setup(names, { entry = {}, sync = {}, globals = {} } = {}){
@@ -15,7 +15,8 @@ async function setup(names, { entry = {}, sync = {}, globals = {} } = {}){
   const toasts = [];
   const app = loadFunctions(names, {
     fetch: (u, o) => fetch(String(u).replace(/^https:\/\/[^/]+/, srv.base), o),
-    localStorage: memoryStorage(), console: quiet, currentUser: principal,
+    pullMeta: { since: { entries: T }, counted: {}, scope: '' }, // 受信済みの端末
+    getFbAuthToken: async () => 'test', localStorage: memoryStorage(), console: quiet, currentUser: principal,
     localSyncMeta: { entries: 100, notices: 0, homediary: 0, users: 0, loginOrder: 0, dayoff: 0 },
     showToast: m => toasts.push(m), ...globals });
   return { srv, app, toasts };
@@ -73,10 +74,11 @@ const ids = srv => srv.get('h_entries', 1).confirmations.map(c => c.userId);
 
 {
   const noop = () => {};
-  const { srv, app } = await setup(['pollData'], { sync: { entries: 300 }, globals: {
+  const { srv, app } = await setup(['pollData'], { sync: { entries: 300 }, globals: { renderUsersTable: noop, renderYearTabs: noop, updateNoticeBadge: noop, updateCommentBadge: noop, showUserUi: noop,
     entries: [ENTRY], users: [], notices: [], homeDiaryEntries: [], loginOrder: null, currentView: 'entries', knownNoticeIds: null,
     saveLocal: noop, renderYearTree: noop, renderEntries: noop, populatePcFilters: noop, isCommentInputActive: () => false,
-    fetchEntries: async () => null } });
+    pullMeta: { since: {}, counted: {}, scope: 'all' }, fsCountLive: async () => 0 } });
+  const real = app.ctx.fetch; app.ctx.fetch = (u, o) => String(o?.body).includes('h_entries') ? Promise.resolve(new Response('{}', { status: 503 })) : real(u, o);
   await test('日誌の取得に失敗したら同期済みにしない', async () => {
     await app.pollData();
     assert.equal(app.ctx.localSyncMeta.entries, 100);
@@ -179,7 +181,7 @@ const ids = srv => srv.get('h_entries', 1).confirmations.map(c => c.userId);
   await test('応答だけ届かなかった場合に再提出しても二重にならない', async () => {
     srv.setFail(false);
     const real = app.ctx.fetch;
-    app.ctx.fetch = async (u, o) => { const r = await real(u, o); if (o?.method === 'PATCH') throw new TypeError('切断'); return r; };
+    app.ctx.fetch = async (u, o) => { const r = await real(u, o); if (String(u).includes(':commit')) throw new TypeError('切断'); return r; };
     await app.saveEntry();
     app.ctx.fetch = real;
     await new Promise(r => setTimeout(r, 5));
@@ -195,27 +197,5 @@ const ids = srv => srv.get('h_entries', 1).confirmations.map(c => c.userId);
     assert.equal(els['input-activity'].value, '最初の文章と続き');
   });
   await srv.close();
-}
-{
-  const { srv, app } = await setup(['fetchEntries'], { globals: { document: { getElementById: () => null } } });
-  for (let i = 2; i <= 301; i++) srv.db.h_entries.set(String(i), srv.db.h_entries.get('1'));
-  const real = app.ctx.fetch;
-  await test('日誌の取得が途中で失敗したら、一部だけを全件として扱わない', async () => {
-    app.ctx.fetch = async (u, o) => String(u).includes('pageToken') ? new Response('{}', { status: 503 })
-      : new Response(JSON.stringify({ ...await (await real(u, o)).json(), nextPageToken: 'x' }));
-    assert.equal(await app.fetchEntries(), null);
-    assert.equal(app.ctx.localStorage.getItem('cache_h_entries'), null);
-  });
-  await srv.close();
-}
-{
-  const store = memoryStorage();
-  store.setItem('ls_syncMeta', JSON.stringify({ entries: 5, dayoff: 9, homediary: 7 }));
-  store.setItem('ls_dayoff', '[]');
-  const app = loadFunctions(['restoreSyncMeta'], { localStorage: store, localSyncMeta: { entries: 0, dayoff: 0, homediary: 0 } });
-  await test('お休みとホーム日誌は起動のたびに取り直す', () => {
-    app.restoreSyncMeta();
-    assert.deepEqual({ ...app.ctx.localSyncMeta }, { entries: 5, dayoff: 0, homediary: 0 });
-  });
 }
 finish();

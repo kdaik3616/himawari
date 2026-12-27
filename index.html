@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://asia-northeast1-himawari-nisshi.cloudfunctions.net; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'self';">
   <script>
   (function(){try{var s=localStorage.getItem('ls_session');if(s){var x=JSON.parse(s);if(x.userId&&x.loginAt&&Date.now()-x.loginAt<86400000)document.documentElement.classList.add('pre-auth');}}catch(e){}}());
   </script>
@@ -1308,6 +1308,10 @@ button.st-day{cursor:pointer;}
 .notice-alert-actions{display:flex;gap:8px;justify-content:flex-end;}
 .notice-alert-view{background:var(--orange);color:#fff;border:none;border-radius:7px;padding:7px 16px;font-size:13px;cursor:pointer;font-weight:700;}
 .notice-alert-dismiss{background:#f0f0f0;color:#555;border:none;border-radius:7px;padding:7px 14px;font-size:13px;cursor:pointer;}
+.login-box .login-error.checking,.login-box.pin-mode .login-error.checking{color:var(--warm-gray)!important;}
+.temp-pin-text{font-size:40px;font-weight:700;letter-spacing:.25em;padding-left:.25em;font-variant-numeric:tabular-nums;}
+.pin-warn{font-size:11px;font-weight:700;color:var(--danger);white-space:nowrap;}
+.limit-notice{background:#fff3e0;border:1px solid var(--danger);border-radius:10px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.7;}
 </style>
 </head>
 <body>
@@ -1719,6 +1723,7 @@ button.st-day{cursor:pointer;}
             <div class="section-header">👥 ユーザー一覧・PIN管理</div>
             <div class="section-body">
               <p style="font-size:13px;color:var(--text-light);margin-bottom:14px;">⠿ ドラッグハンドルを掴んで並べ替え・学年移動ができます。名前は直接編集可能です。</p>
+              <div id="limit-notice" class="limit-notice" style="display:none;"></div>
               <div id="users-table-wrap" style="overflow-x:auto;"></div>
               <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px;">
                 <div style="font-size:13px;font-weight:600;color:var(--sage-dark);margin-bottom:10px;">新しいユーザーを追加</div>
@@ -1749,7 +1754,7 @@ button.st-day{cursor:pointer;}
                       <option value="advisor">顧問</option>
                     </select>
                   </div>
-                  <div class="field-group"><label class="field-label">初期PIN（4桁）</label><input type="text" id="new-user-pin" placeholder="1234" maxlength="4"></div>
+                  <div class="field-group"><label class="field-label">初期PIN（4桁）</label><input type="text" id="new-user-pin" placeholder="空欄なら自動" maxlength="4" inputmode="numeric"></div>
                 </div>
                 <button class="btn-primary" onclick="addUser()">ユーザーを追加</button>
               </div>
@@ -1846,7 +1851,7 @@ button.st-day{cursor:pointer;}
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn-secondary" onclick="manualCheckUpdate()">🔄 更新を確認</button>
               <button class="btn-secondary" onclick="exportJSON()">📥 JSONエクスポート</button>
-                <button class="btn-secondary" onclick="document.getElementById('import-file').click()">📤 JSONインポート</button>
+                <button class="btn-secondary" id="import-btn" onclick="document.getElementById('import-file').click()">📤 JSONインポート</button>
                 <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importJSON(event)">
               <button class="btn-secondary" onclick="openExcelModal()">📊 Excelダウンロード</button>
               </div>
@@ -1890,7 +1895,9 @@ const COLL_HOMEDIARY = 'homediary';
 const COLL_CONFIG  = 'h_config';
 const COLL_DAYOFF  = 'h_dayoff'; // 休園日・職員のお休み
 let pollInterval = null;
-let localSyncMeta = {entries:0, notices:0, homediary:0, users:0, loginOrder:0, dayoff:0};
+// 取り込み済みの更新時刻（-1 は未取得）
+function newSyncMeta(){ return {entries:-1, notices:-1, homediary:-1, users:-1, loginOrder:-1, dayoff:-1}; }
+let localSyncMeta = newSyncMeta();
 
 // Firestore型変換
 function toFSVal(v){
@@ -1916,224 +1923,183 @@ function fromFSVal(v){
   if('stringValue' in v) return v.stringValue;
   if('arrayValue' in v) return (v.arrayValue.values||[]).map(fromFSVal);
   if('mapValue' in v) return fromFSFields(v.mapValue.fields||{});
+  if('timestampValue' in v) return v.timestampValue;
   return null;
 }
 function fromFSFields(fields){ const o={}; for(const[k,v] of Object.entries(fields)) o[k]=fromFSVal(v); return o; }
+// 受け取った内容のうち、文章の欄（表示の時に必ず esc を通す）以外から、画面を壊せる記号を落とす。
+// 名前・役職・日付などは、そのまま画面に埋め込んでいるため
+const FREE_TEXT=new Set(['weeklyGoal','dailyGoal','activity','support','mainActivity','absence','guardian','reflection','episode','text','title','body',
+  'sharedInfo','fromSchool','fromParents','lostItems','childrenNotes','snackMenu','junior','middle','senior','all']);
+const BAD_CHARS=/[<>"'`\\]/g;
+function safeValue(v,key){
+  if(typeof v==='string') return key==='id'?v.replace(/[^\w.-]/g,''):FREE_TEXT.has(key)?v:v.replace(BAD_CHARS,'');
+  if(Array.isArray(v)) return v.map(x=>safeValue(x));
+  if(v&&typeof v==='object') return Object.fromEntries(Object.entries(v).map(([k,x])=>[k.replace(BAD_CHARS,''),safeValue(x,k)]));
+  return v;
+}
+function safeDoc(coll,d){
+  const out=safeValue(d);
+  if(coll===COLL_USERS) delete out.pin; // 以前の形の職員情報に番号が残っていても、端末には持たない
+  return out;
+}
 function fromFSDoc(doc){ return doc.fields?fromFSFields(doc.fields):{}; }
 
-// ===== Firebase 匿名認証トークン管理 =====
-let _fbAuthToken=null;
-let _fbAuthExpiry=0;
-let _fbConnErrShown=false; // 接続エラートーストを1回だけ表示するフラグ
-
-// Firebase接続エラーを1回だけユーザーに通知する
-function _showFbConnError(msg){
-  if(_fbConnErrShown) return;
-  _fbConnErrShown=true;
-  console.error('[Firebase]',msg);
-  // showToastが未定義の場合（初期化前）はコンソールのみ
-  if(typeof showToast==='function') showToast('⚠️ '+msg,6000);
-}
-
-async function getFbAuthToken(){
-  if(_fbAuthToken&&Date.now()<_fbAuthExpiry) return _fbAuthToken;
-  try{
-    const r=await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FB_KEY}`,
-      {method:'POST',headers:{'Content-Type':'application/json'},
-       body:JSON.stringify({returnSecureToken:true})}
-    );
-    const d=await r.json();
-    if(d.idToken){
-      _fbAuthToken=d.idToken;
-      _fbAuthExpiry=Date.now()+((Number(d.expiresIn)||3600)*1000)-60000;
-      _fbConnErrShown=false; // 認証成功でエラーフラグをリセット
-      return _fbAuthToken;
-    }
-    if(d.error){
-      const code=String(d.error.message||'');
-      if(code.includes('UNAUTHORIZED_DOMAIN')||code.includes('BLOCKED_FUNCTION')){
-        _showFbConnError(
-          'Firebase Auth: このドメインが未承認です。Firebase Console → Authentication → Settings → 承認済みドメイン に ' +
-          location.hostname + ' を追加してください'
-        );
-      } else if(code.includes('API_KEY_HTTP_REFERRER_BLOCKED')){
-        _showFbConnError(
-          'Firebase Auth: APIキーのリファラ制限でブロックされています。Firebase Console → プロジェクトの設定 → APIキー のリファラ許可リストに ' +
-          location.hostname + ' を追加してください'
-        );
-      } else {
-        console.warn('[Firebase Auth] error:',d.error);
-      }
-    }
-  }catch(e){
-    if(e instanceof TypeError){
-      // net::ERR_NAME_NOT_RESOLVED / Failed to fetch など
-      _showFbConnError(
-        'googleapis.com への接続に失敗しました。ネットワーク・DNS・広告ブロッカーを確認してください ('+e.message+')'
-      );
-    }else{
-      console.warn('[Firebase Auth] error:',e);
-    }
-  }
-  return null;
-}
-
-// strict: 途中でも失敗したら例外にする（「0件」と「取得失敗」を区別したい時に使う）
-async function fsGetAll(coll,{strict=false}={}){
-  try{
-    const token=await getFbAuthToken();
-    const headers=token?{'Authorization':`Bearer ${token}`}:{};
-    let all=[];
-    let pageToken='';
-    do{
-      const url=`${FB_BASE}/${coll}?key=${FB_KEY}&pageSize=300${pageToken?'&pageToken='+pageToken:''}`;
-      const r=await fetch(url,{headers});
-      if(!r.ok){
-        const body=await r.json().catch(()=>({}));
-        const msg=(body.error&&body.error.message)||String(r.status);
-        if(r.status===401||r.status===403){
-          _showFbConnError('Firestore読み取り拒否('+r.status+'): '+msg+' — Firestoreルールを確認してください');
-        }
-        console.warn('[fsGetAll]',coll,r.status,msg);
-        if(strict) throw new Error(msg);
-        return all.length?all:[];
-      }
-      const d=await r.json();
-      all=all.concat((d.documents||[]).map(fromFSDoc));
-      pageToken=d.nextPageToken||'';
-    }while(pageToken);
-    return all;
-  }catch(e){
-    if(e instanceof TypeError){
-      _showFbConnError('Firestoreへの接続に失敗しました。ネットワーク・DNS・広告ブロッカーを確認してください');
-    }else if(!strict){
-      console.warn('[fsGetAll] error:',coll,e);
-    }
-    if(strict) throw e;
-    return [];
-  }
-}
-
-async function fetchUsers(){
-  try{
-    const cached=JSON.parse(localStorage.getItem('cache_h_users')||'null');
-    if(cached&&cached.timestamp&&Date.now()-cached.timestamp<86400000) return cached.data;
-  }catch(e){}
-  const data=await fsGetAll(COLL_USERS);
-  if(data.length){
-    try{localStorage.setItem('cache_h_users',JSON.stringify({data,timestamp:Date.now()}));}catch(e){}
-  }
-  return data;
-}
-
-// 取得に失敗した時は null（一部だけ取れた場合も、全件と取り違えないよう失敗として扱う）
-async function fetchEntries(){
-  try{
-    const cached=JSON.parse(localStorage.getItem('cache_h_entries')||'null');
-    if(cached&&cached.timestamp&&Date.now()-cached.timestamp<600000) return cached.data.filter(x=>!x.deleted);
-  }catch(e){}
-  let data;
-  try{ data=await fsGetAll(COLL_ENTRIES,{strict:true}); }
-  catch(e){ console.warn('entries fetch error:',e); return null; }
-  if(data.length){
-    try{localStorage.setItem('cache_h_entries',JSON.stringify({data,timestamp:Date.now()}));}catch(e){}
-  }
-  return data.filter(x=>!x.deleted);
-}
-
-async function fetchNotices(){
-  try{
-    const cached=JSON.parse(localStorage.getItem('cache_h_notices')||'null');
-    if(cached&&cached.timestamp&&Date.now()-cached.timestamp<60000) return cached.data.filter(x=>!x.deleted);
-  }catch(e){}
-  const data=await fsGetAll(COLL_NOTICES);
-  if(data.length){
-    try{localStorage.setItem('cache_h_notices',JSON.stringify({data,timestamp:Date.now()}));}catch(e){}
-  }
-  return data.filter(x=>!x.deleted);
-}
-
-async function fetchHomeDiary(){
-  try{
-    const cached=JSON.parse(localStorage.getItem('cache_homediary')||'null');
-    if(cached&&cached.timestamp&&Date.now()-cached.timestamp<600000) return cached.data.filter(x=>!x.deleted);
-  }catch(e){}
-  const data=await fsGetAll(COLL_HOMEDIARY);
-  if(data.length){
-    try{localStorage.setItem('cache_homediary',JSON.stringify({data,timestamp:Date.now()}));}catch(e){}
-  }
-  return data.filter(x=>!x.deleted);
-}
-
-// 失敗は null、0件は []
-async function fetchDayoff(){
-  try{ return await fsGetAll(COLL_DAYOFF,{strict:true}); }
-  catch(e){ console.warn('dayoff fetch error:',e); return null; }
-}
-async function fsGet(coll,docId){
-  try{
-    const token=await getFbAuthToken();
-    const headers=token?{'Authorization':`Bearer ${token}`}:{};
-    const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{headers});
-    if(!r.ok) return null;
-    const d=await r.json();
-    return d.fields?fromFSDoc(d):null;
-  }catch(e){console.warn('fsGet error:',e);return null;}
-}
-
-async function fsSet(coll,docId,data){
-  const token=await getFbAuthToken();
+// ===== サーバー機能（ログイン・職員の追加など） =====
+const API_URL='https://asia-northeast1-himawari-nisshi.cloudfunctions.net/api';
+const API_MESSAGE={
+  'wrong-pin':'PINが違います',
+  'weak-pin':'推測されやすい番号（1234・4321・同じ数字4つ）は使えません',
+  'forbidden':'権限がありません',
+  'last-principal':'園長が1人もいなくなるため、できません',
+  'network':'通信を確認して、もう一度お試しください'
+};
+function apiError(code,retryAt){ return Object.assign(new Error(API_MESSAGE[code]||'サーバーの処理に失敗しました'),{code,retryAt}); }
+async function callApi(action,data={},{auth=false}={}){
   const headers={'Content-Type':'application/json'};
-  if(token) headers['Authorization']=`Bearer ${token}`;
+  if(auth) headers.Authorization='Bearer '+await getFbAuthToken();
   let r;
+  try{ r=await fetch(API_URL,{method:'POST',headers,body:JSON.stringify({action,...data})}); }
+  catch(e){ throw apiError('network'); }
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw apiError(d.error||'internal',d.retryAt);
+  return d;
+}
+
+// ===== ログインの通行証 =====
+let _auth=null;       // {idToken, exp}
+let _refreshing=null; // 更新中の処理（同時に何度も更新しないため）
+function readSession(){
+  try{ const s=JSON.parse(localStorage.getItem('ls_session')||'null'); return s?.userId&&s.refreshToken?s:null; }catch(e){ return null; }
+}
+async function authFetch(url,body){
+  let r;
+  try{ r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
+  catch(e){ throw apiError('network'); }
+  const d=await r.json().catch(()=>({}));
+  if(r.status===400||r.status===403) throw apiError('signed-out');
+  if(!r.ok) throw apiError('internal');
+  return d;
+}
+function keepAuth(idToken,seconds){ _auth={idToken,exp:Date.now()+(Number(seconds)||3600)*1000-300000}; }
+// サーバー機能が返した通行証を、データベースに使える形へ替える。返り値は更新用の値
+async function acceptToken(token){
+  const d=await authFetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${FB_KEY}`,{token,returnSecureToken:true});
+  keepAuth(d.idToken,d.expiresIn);
+  return d.refreshToken;
+}
+async function signIn(userId,pin){
+  const d=await callApi('login',{userId,pin,device:localStorage.getItem('ls_device')||undefined});
+  localStorage.setItem('ls_device',d.device);
+  const refreshToken=await acceptToken(d.token);
+  localStorage.setItem('ls_session',JSON.stringify({userId,loginAt:Date.now(),refreshToken}));
+  return d.cacheKey;
+}
+async function getFbAuthToken(force=false){
+  const s=readSession();
+  // 別のタブでログアウトした・別の人が入った時は、このタブも終える
+  if(!s||(currentUser&&s.userId!==currentUser.id)){
+    if(currentUser) logout({keepSession:!!s});
+    throw apiError('signed-out');
+  }
+  if(!force&&_auth&&Date.now()<_auth.exp) return _auth.idToken;
+  _refreshing??=(async()=>{
+    try{
+      const d=await authFetch(`https://securetoken.googleapis.com/v1/token?key=${FB_KEY}`,{grant_type:'refresh_token',refresh_token:s.refreshToken});
+      if(readSession()?.refreshToken!==s.refreshToken) throw apiError('signed-out'); // 更新中にログアウトした
+      keepAuth(d.id_token,d.expires_in);
+      if(d.refresh_token&&d.refresh_token!==s.refreshToken) localStorage.setItem('ls_session',JSON.stringify({...s,refreshToken:d.refresh_token}));
+      return _auth.idToken;
+    }catch(e){
+      if(e.code==='signed-out'&&currentUser?.id===s.userId){ logout(); showToast('⚠️ もう一度ログインしてください',6000); }
+      throw e;
+    }finally{ _refreshing=null; }
+  })();
+  return _refreshing;
+}
+
+// ===== Firestore の読み書き =====
+// 更新時刻（updatedAt）で「変わった分だけ」を読むもの。書くたびにサーバーの時計で付ける
+const STAMPED=[COLL_ENTRIES,COLL_NOTICES,COLL_HOMEDIARY];
+let _lastWrite=0; // 最後に書き込んだ時刻（受信中の古い一覧で上書きしないため）
+async function fsFetch(url,opt={}){
+  for(let retry=false;;retry=true){
+    const headers={'Content-Type':'application/json','Authorization':`Bearer ${await getFbAuthToken(retry)}`};
+    let r;
+    try{ r=await fetch(url,{...opt,headers}); }
+    catch(e){ throw Object.assign(new Error('サーバーに接続できませんでした。通信を確認してください'),{code:'network'}); }
+    if(r.ok) return r;
+    if(r.status===401&&!retry) continue; // 端末の時計のずれなどで期限が切れていた
+    const body=await r.json().catch(()=>({}));
+    const err=(Array.isArray(body)?body[0]:body)?.error;
+    console.warn('[Firestore]',r.status,err?.status,err?.message);
+    throw Object.assign(new Error(r.status===403?'権限がないか、内容が更新されています。画面を開き直してください':'サーバーの処理に失敗しました('+r.status+')'),{http:r.status,status:err?.status});
+  }
+}
+function docUrl(coll,docId){ return `${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}`; }
+async function fsGet(coll,docId,{strict=false}={}){
   try{
-    r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{
-      method:'PATCH',headers,
-      body:JSON.stringify({fields:toFSFields(data)})
-    });
+    const d=await (await fsFetch(docUrl(coll,docId))).json();
+    return d.fields?safeDoc(coll,fromFSDoc(d)):null;
   }catch(e){
-    if(e instanceof TypeError){
-      throw new Error('Firestoreへの接続に失敗しました（ネットワークエラー）');
-    }
-    throw e;
-  }
-  if(!r.ok){
-    const body=await r.json().catch(()=>({}));
-    const msg=(body.error&&body.error.message)||String(r.status);
-    if(r.status===401||r.status===403){
-      throw new Error('Firestore書き込み拒否('+r.status+'): '+msg+' — Firestoreルールを確認してください');
-    }
-    throw new Error('Firestore書き込みエラー('+r.status+'): '+msg);
+    if(strict&&e.http!==404) throw e;
+    return null;
   }
 }
-
+// 条件に合う記録を全部返す。途中で失敗したら例外（一部だけを全件と取り違えないため）。at はサーバーの時刻
+async function fsQuery(coll,{staffId,since,deleted}={}){
+  const cond=(f,op,value)=>({fieldFilter:{field:{fieldPath:f},op,value}});
+  const filters=[];
+  if(staffId) filters.push(cond('staffId','EQUAL',{stringValue:staffId}));
+  if(deleted) filters.push(cond('deleted','EQUAL',{booleanValue:true}));
+  if(since) filters.push(cond('updatedAt','GREATER_THAN',{timestampValue:since}));
+  const byName={field:{fieldPath:'__name__'},direction:'ASCENDING'};
+  const q={from:[{collectionId:coll}],orderBy:since?[{field:{fieldPath:'updatedAt'},direction:'ASCENDING'},byName]:[byName],limit:300};
+  if(filters.length) q.where={compositeFilter:{op:'AND',filters}};
+  const docs=[];
+  for(let at='';;){
+    const rows=await (await fsFetch(FB_BASE+':runQuery',{method:'POST',body:JSON.stringify({structuredQuery:q})})).json();
+    at=at||rows[0]?.readTime||'';
+    const page=rows.filter(x=>x.document).map(x=>x.document);
+    for(const d of page) docs.push(safeDoc(coll,{id:d.name.split('/').pop(),...fromFSDoc(d)}));
+    if(page.length<q.limit) return {docs,at};
+    const last=page[page.length-1], ref={referenceValue:last.name};
+    q.startAt={values:since?[last.fields.updatedAt,ref]:[ref],before:false};
+  }
+}
+// ゴミ箱に入っていない件数
+async function fsCountLive(coll,{staffId}={}){
+  const count=async deleted=>{
+    const filters=[];
+    if(staffId) filters.push({fieldFilter:{field:{fieldPath:'staffId'},op:'EQUAL',value:{stringValue:staffId}}});
+    if(deleted) filters.push({fieldFilter:{field:{fieldPath:'deleted'},op:'EQUAL',value:{booleanValue:true}}});
+    const q={from:[{collectionId:coll}]};
+    if(filters.length) q.where={compositeFilter:{op:'AND',filters}};
+    const body={structuredAggregationQuery:{structuredQuery:q,aggregations:[{alias:'n',count:{}}]}};
+    const rows=await (await fsFetch(FB_BASE+':runAggregationQuery',{method:'POST',body:JSON.stringify(body)})).json();
+    return Number(rows[0].result.aggregateFields.n.integerValue);
+  };
+  const [all,trashed]=await Promise.all([count(false),count(true)]);
+  return all-trashed;
+}
+// mask: 更新する項目（省略すると文書全体を置き換える）。current: 書き込みの条件
+async function fsCommit(coll,docId,data,{mask,current}={}){
+  const {updatedAt,...fields}=data;
+  const w={update:{name:docUrl(coll,docId).replace(/^https:\/\/[^/]+\/v1\//,''),fields:toFSFields(fields)}};
+  if(mask) w.updateMask={fieldPaths:mask};
+  if(STAMPED.includes(coll)) w.updateTransforms=[{fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}];
+  if(current) w.currentDocument=current;
+  await fsFetch(FB_BASE+':commit',{method:'POST',body:JSON.stringify({writes:[w]})});
+  if(coll!==COLL_CONFIG) _lastWrite=Date.now();
+}
+async function fsSet(coll,docId,data){ await fsCommit(coll,docId,data); }
 async function fsDelete(coll,docId){
-  const token=await getFbAuthToken();
-  const headers={};
-  if(token) headers['Authorization']=`Bearer ${token}`;
-  const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{
-    method:'DELETE',headers
-  });
-  if(!r.ok) throw new Error('サーバーから削除できませんでした('+r.status+')');
+  await fsFetch(docUrl(coll,docId),{method:'DELETE'});
+  _lastWrite=Date.now();
 }
-
-// 指定した項目だけを更新する。precondition は currentDocument の条件（省略可）。失敗時は例外
-async function fsUpdateFields(coll,docId,fields,precondition=''){
-  const token=await getFbAuthToken();
-  const headers={'Content-Type':'application/json'};
-  if(token) headers['Authorization']=`Bearer ${token}`;
-  const mask=Object.keys(fields).map(f=>`updateMask.fieldPaths=${f}`).join('&');
-  const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}&${mask}${precondition}`,{
-    method:'PATCH',headers,
-    body:JSON.stringify({fields:toFSFields(fields)})
-  });
-  if(!r.ok){
-    const body=await r.json().catch(()=>({}));
-    const err=new Error('サーバーに保存できませんでした('+r.status+')');
-    err.status=body.error?.status;
-    throw err;
-  }
+// 指定した項目だけを更新する。失敗時は例外
+async function fsUpdateFields(coll,docId,fields,{mask=Object.keys(fields).filter(f=>f!=='updatedAt'),current}={}){
+  await fsCommit(coll,docId,fields,{mask,current});
 }
 async function fsUpdateField(coll,docId,fieldName,value){
   await fsUpdateFields(coll,docId,{[fieldName]:value});
@@ -2141,47 +2107,125 @@ async function fsUpdateField(coll,docId,fieldName,value){
 // サーバーの最新値に fn を適用して保存する。取得と保存の間に他の人が更新していたらやり直す
 async function fsUpdateLatest(coll,docId,fieldName,fn){
   for(let i=0;;i++){
-    const token=await getFbAuthToken();
-    const headers=token?{'Authorization':`Bearer ${token}`}:{};
-    const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{headers});
-    if(!r.ok) throw new Error('最新の内容を取得できませんでした('+r.status+')');
-    const doc=await r.json();
+    const doc=await (await fsFetch(docUrl(coll,docId))).json();
     const value=fn(fromFSDoc(doc)[fieldName]);
     try{
-      await fsUpdateFields(coll,docId,{[fieldName]:value},'&currentDocument.updateTime='+encodeURIComponent(doc.updateTime));
-      return value;
+      await fsUpdateFields(coll,docId,{[fieldName]:value},{current:{updateTime:doc.updateTime}});
+      return safeValue(value,fieldName);
     }catch(e){
       if(i>=2||!['FAILED_PRECONDITION','ABORTED'].includes(e.status)) throw e;
     }
   }
 }
-
-// 論理削除（ゴミ箱方式）：deleted / deletedAt / deletedById / deletedByName をまとめて更新。復元時は deleted=false
+// 論理削除（ゴミ箱方式）。復元時は deleted=false
 async function fsSoftDelete(coll,docId,deleted){
-  const token=await getFbAuthToken();
-  const headers={'Content-Type':'application/json'};
-  if(token) headers['Authorization']=`Bearer ${token}`;
-  const fields={
-    deleted:deleted,
+  await fsUpdateFields(coll,docId,{
+    deleted,
     deletedAt:deleted?new Date().toISOString():'',
     deletedById:deleted?(currentUser?.id||''):'',
     deletedByName:deleted?(currentUser?.name||''):''
-  };
-  const mask=Object.keys(fields).map(f=>`updateMask.fieldPaths=${f}`).join('&');
-  let r;
-  try{
-    r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}&${mask}&currentDocument.exists=true`,{
-      method:'PATCH',headers,
-      body:JSON.stringify({fields:toFSFields(fields)})
-    });
-  }catch(e){
-    throw new Error('Firestoreへの接続に失敗しました（ネットワークエラー）');
-  }
-  if(!r.ok){
-    const body=await r.json().catch(()=>({}));
-    throw new Error('Firestore更新エラー('+r.status+'): '+((body.error&&body.error.message)||r.status));
-  }
+  },{current:{exists:true}});
 }
+
+// ===== 端末内の保存（人ごとに暗号化し、鍵はログアウトで捨てる） =====
+function idb(mode,fn){
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open('himawari',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('vault');
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result, tx=db.transaction('vault',mode), req=fn(tx.objectStore('vault'));
+      tx.oncomplete=()=>{ db.close(); resolve(req.result); };
+      tx.onerror=tx.onabort=()=>{ db.close(); reject(tx.error); };
+    };
+  });
+}
+const idbGet=k=>idb('readonly',s=>s.get(k));
+const idbSet=(k,v)=>idb('readwrite',s=>s.put(v,k));
+const idbDel=k=>idb('readwrite',s=>s.delete(k));
+
+let _vault=null;     // {userId, key}
+let _saveTimer=null;
+let _saving=Promise.resolve();
+// keyBase64 はログイン時にサーバーから受け取る。省略すると、ログイン中に置いた鍵を使う。鍵がなければ false
+async function openVault(userId,keyBase64){
+  let key=null;
+  try{
+    if(keyBase64){
+      key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(keyBase64),c=>c.charCodeAt(0)),'AES-GCM',false,['encrypt','decrypt']);
+      await idbSet('key:'+userId,key);
+    }else key=await idbGet('key:'+userId);
+  }catch(e){ console.warn('端末内の保存を使えません:',e); }
+  _vault=key?{userId,key}:null;
+  return !!key;
+}
+async function loadVault(){
+  if(!_vault) return;
+  try{
+    const box=await idbGet('data:'+_vault.userId);
+    if(!box) return;
+    const d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:box.iv},_vault.key,box.data)));
+    users=d.users; entries=d.entries; notices=d.notices; dayoff=d.dayoff; homeDiaryEntries=d.homediary; loginOrder=d.order;
+    localSyncMeta=d.sync; pullMeta=d.pull;
+  }catch(e){ console.warn('端末内の保存を読めないため、取り直します:',e); }
+}
+async function writeVault(){
+  const v=_vault;
+  if(!v) return;
+  const plain=new TextEncoder().encode(JSON.stringify({users,entries,notices,dayoff,homediary:homeDiaryEntries,order:loginOrder,sync:localSyncMeta,pull:pullMeta}));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},v.key,plain);
+  if(_vault===v) await idbSet('data:'+v.userId,{iv,data});
+}
+function flushVault(){
+  clearTimeout(_saveTimer); _saveTimer=null;
+  _saving=_saving.then(writeVault).catch(e=>console.warn('端末内に保存できません:',e));
+  return _saving;
+}
+// 今の一覧を端末に保存する（続けて呼ばれたら1回にまとめる）
+function saveLocal(){
+  if(!_vault) return;
+  clearTimeout(_saveTimer);
+  _saveTimer=setTimeout(flushVault,300);
+}
+async function closeVault(){
+  clearTimeout(_saveTimer); _saveTimer=null;
+  const v=_vault; _vault=null;
+  if(v) await idbDel('key:'+v.userId).catch(()=>{});
+}
+function resetData(){
+  users=[]; entries=[]; notices=[]; dayoff=[]; homeDiaryEntries=[]; loginOrder=null; knownNoticeIds=null;
+  localSyncMeta=newSyncMeta(); pullMeta=newPullMeta();
+}
+
+// ===== 変わった分だけを受け取る =====
+function newPullMeta(){ return {since:{},counted:{},scope:''}; } // since: 前回のサーバー時刻、counted: 件数を比べた日、scope: 誰の日誌を持っているか
+let pullMeta=newPullMeta();
+function readsAll(u){ return isAdmin(u)||u.role==='free'; }
+function mergeChanges(list,docs){
+  const ids=new Set(docs.map(d=>String(d.id)));
+  return [...list.filter(x=>!ids.has(String(x.id))),...docs.filter(d=>!d.deleted)];
+}
+// 返り値の merge(今の一覧) が新しい一覧、done() で受け取った印を付ける
+async function pullChanges(name,coll,current){
+  const staffId=name==='entries'&&!readsAll(currentUser)?currentUser.id:undefined;
+  const today=localDateStr(), since=pullMeta.since[name];
+  const done=at=>()=>{ pullMeta.since[name]=at; pullMeta.counted[name]=today; };
+  if(since){
+    // 書き込みが確定する順番の前後に備え、1分重ねて読む
+    const r=await fsQuery(coll,{staffId,since:new Date(Date.parse(since)-60000).toISOString()});
+    const merge=list=>mergeChanges(list,r.docs);
+    if(pullMeta.counted[name]===today||await fsCountLive(coll,{staffId})===merge(current()).length) return {merge,done:done(r.at)};
+  }
+  const r=await fsQuery(coll,{staffId});
+  return {merge:()=>r.docs.filter(d=>!d.deleted),done:done(r.at)};
+}
+// 日誌の名前欄を、職員の今の名前にそろえる（名前を変えても過去の日誌がつながるように）
+function bindStaffNames(list,userList){
+  const names=new Map(userList.map(u=>[u.id,u.name]));
+  return list.map(e=>names.has(e.staffId)&&names.get(e.staffId)!==e.staff?{...e,staff:names.get(e.staffId)}:e);
+}
+function ownsEntry(u,e){ return !!u&&!!e&&e.staffId===u.id; }
 
 // ==================================================
 // STATE
@@ -2237,166 +2281,79 @@ function canExport(u){ return u && ['principal','advisor','vice_principal','free
 // 下書き（isDraft）は本人のみ閲覧可（管理者を含め他人には見せない）
 function canViewEntry(u,entry){
   if(!u) return false;
-  if(entry.isDraft) return entry.staff===u.name;
-  return ['principal','advisor','vice_principal'].includes(u.role)||entry.staff===u.name;
+  return ownsEntry(u,entry)||(isAdmin(u)&&!entry.isDraft);
 }
 
 // ==================================================
 // INIT
 // ==================================================
 async function init(){
-  // 古い管理者フラグをクリア（onLoginで再セットされる）
-  try{localStorage.removeItem('ls_adminFlag');}catch(e){}
-  // まずlocalStorageから即時読み込み（確実）
-  loadLocal();
-  // 前回の同期メタを復元（ログイン直後の全件取り直しを省く）
-  restoreSyncMeta();
-  // 端末にユーザーが1人もいない初回だけは同期を待ってからログイン画面を出す
-  if(!users.length){
-    await syncOnStartup();
-    if(!users.length) users=[{id:'u1',name:'園長',role:'principal',pin:'1234'}];
-    renderLoginUsers();
-    setDefaultDate();
-    tryAutoLogin();
-    return;
-  }
-  // ローカルデータで先に画面を表示し、Firebase同期は裏で行う
-  renderLoginUsers();
+  removeOldStorage();
+  const saved=readStaffList();
+  if(saved) showStaffList(saved);
   setDefaultDate();
-  tryAutoLogin();
-  syncOnStartup().then(()=>{
-    if(!currentUser){ filterLoginUsers(); return; }
-    renderYearTree();
-    renderYearTabs();
-    if(currentView==='entries'){ renderEntries(); populatePcFilters(); }
-    if(currentView==='notices') renderNotices();
-    if(currentView==='users') renderUsersTable();
-    if(currentView==='status') renderStatusView();
-  }).catch(e=>console.warn('startup sync error:',e));
+  await tryAutoLogin();
+  if(!currentUser) await refreshStaffList();
 }
-function restoreSyncMeta(){
+// 以前の版が端末に残した記録と暗証番号を消す
+function removeOldStorage(){
   try{
-    const sm=JSON.parse(localStorage.getItem('ls_syncMeta')||'null');
-    if(sm&&typeof sm==='object') Object.assign(localSyncMeta,sm);
+    ['ls_users','ls_entries','ls_notices','ls_homediary','ls_dayoff','ls_syncMeta','ls_loginOrder','ls_currentUser','ls_adminFlag',
+     'cache_h_entries','cache_h_notices','cache_h_users','cache_homediary',
+     'hoiku-users-v5','hoiku-entries-v4','hoiku-notices-v1','hoiku_import_users','hoiku_import_entries'].forEach(k=>localStorage.removeItem(k));
+    if(!readSession()) localStorage.removeItem('ls_session');
   }catch(e){}
-  // ホーム日誌は起動時にローカルから復元しておらず、お休みは端末の容量不足で古いまま残ることがあるため、初回ポーリングで必ず取得する
-  localSyncMeta.homediary=0;
-  localSyncMeta.dayoff=0;
 }
-// 起動時のFirebase同期（users / entries / notices / loginOrder を並列取得）
-async function syncOnStartup(){
-  const ORDER_ERR={};
+// ログイン画面の一覧（名前・役職など。暗証番号や記録は含まない）
+function readStaffList(){ try{ return JSON.parse(localStorage.getItem('ls_staffList')||'null'); }catch(e){ return null; } }
+function showStaffList(d){ users=d.users; loginOrder=d.order; renderLoginUsers(document.getElementById('login-search')?.value||''); }
+async function refreshStaffList(){
   try{
-    const [fu,fe,fn,orderDoc]=await Promise.all([
-      fetchUsers(),
-      fetchEntries(),
-      fetchNotices(),
-      fsGet(COLL_CONFIG,'loginOrder').catch(e=>{ console.warn('loginOrder fetch error:',e); return ORDER_ERR; }),
-    ]);
-    if(fu.length){ users=fu; saveLocal(); }
-    else if(!users.length){ await initDefaultUsersDb(); }
-    if(fe?.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); }
-    if(fn.length){ notices=fn.filter(n=>n.title&&n.authorName&&n.createdAt); notices.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')); saveLocal(); }
-    // 並び順（旧localStorage値があれば移行して削除）
-    if(orderDoc!==ORDER_ERR){
-      try{
-        if(orderDoc&&Array.isArray(orderDoc.order)){
-          loginOrder=orderDoc.order;
-        } else {
-          // localStorageに旧データがあれば移行
-          const legacy=localStorage.getItem('ls_loginOrder');
-          if(legacy){ loginOrder=JSON.parse(legacy); saveLoginOrder(loginOrder); }
-        }
-        localStorage.removeItem('ls_loginOrder');
-      }catch(e){ console.warn('loginOrder fetch error:',e); }
-    }
-  }catch(e){ console.warn('Firebase sync error:',e); }
+    const d=await callApi('staffList');
+    d.users=d.users.map(u=>safeDoc(COLL_USERS,u));
+    localStorage.setItem('ls_staffList',JSON.stringify(d));
+    if(!currentUser) showStaffList(d);
+  }catch(e){
+    console.warn('staff list error:',e);
+    const list=document.getElementById('user-list-login');
+    if(!users.length&&list) list.innerHTML='<div class="user-list-no-result">職員の一覧を読み込めません。通信を確認して、画面を開き直してください</div>';
+  }
 }
 const SESSION_MAX_MS = 24 * 60 * 60 * 1000;
-function tryAutoLogin(){
+async function tryAutoLogin(){
+  const s=readSession();
   try{
-    const saved = localStorage.getItem('ls_session');
-    if(!saved){ document.documentElement.classList.remove('pre-auth'); document.body.classList.add('ready'); return; }
-    const session = JSON.parse(saved);
-    if(!session.userId || !session.loginAt || Date.now() - session.loginAt > SESSION_MAX_MS){
-      localStorage.removeItem('ls_session');
-      document.documentElement.classList.remove('pre-auth');
-      document.body.classList.add('ready');
+    const last=Number(localStorage.getItem('ls_lastActiveAt')||'0');
+    const valid=s&&s.loginAt&&Date.now()-s.loginAt<=SESSION_MAX_MS
+      &&!(last>0&&Date.now()-last>AUTO_LOGOUT_MS); // 最後の操作から30分以上なら自動ログインしない
+    if(valid&&await enterApp(s.userId)){
+      requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('ready')));
       return;
     }
-    // 最後の操作から30分以上経過していたら自動ログインしない
-    const storedLastActive = Number(localStorage.getItem('ls_lastActiveAt') || '0');
-    if(storedLastActive > 0 && Date.now() - storedLastActive > AUTO_LOGOUT_MS){
-      localStorage.removeItem('ls_session');
-      localStorage.removeItem('ls_lastActiveAt');
-      document.documentElement.classList.remove('pre-auth');
-      document.body.classList.add('ready');
-      return;
+    if(s){
+      localStorage.removeItem('ls_session'); localStorage.removeItem('ls_lastActiveAt');
+      await idbDel('key:'+s.userId).catch(()=>{});
     }
-    const existingUser = users.find(u => u.id === session.userId);
-    if(existingUser){
-      currentUser = existingUser;
-      document.querySelector('.login-box')?.classList.remove('pin-mode');
-      document.body.classList.add('logged-in');
-      document.documentElement.classList.remove('pre-auth');
-      onLogin();
-      requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
-    }else{
-      document.documentElement.classList.remove('pre-auth');
-      document.body.classList.add('ready');
-    }
-  }catch(e){ console.warn('Auto login error:', e); document.body.classList.add('ready'); }
+  }catch(e){ console.warn('Auto login error:',e); }
+  document.documentElement.classList.remove('pre-auth');
+  document.body.classList.add('ready');
 }
-function loadLocal(){
-  try{
-    // 新キー → 旧キーの順で検索
-    let u=localStorage.getItem('ls_users')
-          ||localStorage.getItem('hoiku-users-v5')
-          ||localStorage.getItem('hoiku_import_users');
-    let e=localStorage.getItem('ls_entries')
-          ||localStorage.getItem('hoiku-entries-v4')
-          ||localStorage.getItem('hoiku_import_entries');
-    let n=localStorage.getItem('ls_notices')
-          ||localStorage.getItem('hoiku-notices-v1');
-    let h=localStorage.getItem('ls_homediary');
-    const off=localStorage.getItem('ls_dayoff');
-    if(off) dayoff=JSON.parse(off);
-    if(u) users=JSON.parse(u);
-    if(e){ entries=JSON.parse(e); entries.sort((a,b)=>b.date.localeCompare(a.date)); }
-    if(n) notices=JSON.parse(n);
-    // 見つかったデータを新キーで保存（統一）
-    if(u||e||n) saveLocal();
-  }catch(_){}
-}
-function saveLocal(){
-  try{
-    localStorage.setItem('ls_users', JSON.stringify(users));
-    localStorage.setItem('ls_entries', JSON.stringify(entries));
-    localStorage.setItem('ls_notices', JSON.stringify(notices));
-    localStorage.setItem('ls_homediary', JSON.stringify(homeDiaryEntries));
-    localStorage.setItem('ls_dayoff', JSON.stringify(dayoff));
-  }catch(_){}
-}
-
-// storage: use Firestore
-
-async function initDefaultUsersDb(){
-  // 取得失敗を「職員0人」と誤認して既存の管理者を上書きしないよう、
-  // ①0人だと正常に確認できた場合だけ進み、②未作成の場合のみ作成する
-  const u={id:'u1',name:'管理者',role:'principal',pin:'5678'};
-  const token=await getFbAuthToken();
-  if(!token) throw new Error('初期ユーザー作成を中止: 認証できません');
-  const headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`};
-  const chk=await fetch(`${FB_BASE}/${COLL_USERS}?key=${FB_KEY}&pageSize=1`,{headers});
-  if(!chk.ok) throw new Error('初期ユーザー作成を中止: 職員データを確認できません('+chk.status+')');
-  const d=await chk.json();
-  if((d.documents||[]).length||d.nextPageToken) throw new Error('初期ユーザー作成を中止: 職員データが既にあります');
-  const r=await fetch(`${FB_BASE}/${COLL_USERS}/u1?key=${FB_KEY}&currentDocument.exists=false`,{
-    method:'PATCH',headers,
-    body:JSON.stringify({fields:toFSFields(u)})
-  });
-  if(!r.ok) throw new Error('初期ユーザーを作成できませんでした('+r.status+')');
-  users=[u];
+// 端末の保存を開いて画面に入る。cacheKey はログイン直後だけ渡す
+async function enterApp(userId,cacheKey){
+  const listed=users.find(u=>u.id===userId);
+  if(!await openVault(userId,cacheKey)&&!cacheKey) return false;
+  const list=users, order=loginOrder;
+  resetData(); await loadVault();
+  if(!users.length){ users=list; loginOrder=order; }
+  // ログイン直後は、一覧で受け取った役職の方が新しい
+  const mine=users.find(u=>u.id===userId);
+  currentUser=mine?{...mine,...(cacheKey&&listed)}:listed||null;
+  if(!currentUser) return false;
+  document.querySelector('.login-box')?.classList.remove('pin-mode');
+  document.body.classList.add('logged-in');
+  document.documentElement.classList.remove('pre-auth');
+  onLogin();
+  return true;
 }
 
 // ==================================================
@@ -2404,19 +2361,16 @@ async function initDefaultUsersDb(){
 // ==================================================
 let loginSelectedUser=null;
 let pinBuffer='';
+let _checkingPin=false;
 
 function getLoginOrder(){ return loginOrder; }
 function saveLoginOrder(order){
   loginOrder=order;
-  fsSet(COLL_CONFIG,'loginOrder',{order}).catch(e=>console.warn('saveLoginOrder error:',e));
-  touchSync('loginOrder');
+  fsSet(COLL_CONFIG,'loginOrder',{order}).then(()=>touchSync('loginOrder')).catch(e=>{ console.warn('saveLoginOrder error:',e); showToast('⚠️ 並び順を保存できませんでした'); });
 }
 
 // 書き込み時に _sync メタドキュメントの該当フィールドを更新
 async function touchSync(field){
-  // 自分の書き込みで古くなった取得キャッシュを破棄（同期メタ保存後のリロードで古いデータに戻らないように）
-  const cacheKey={entries:'cache_h_entries',notices:'cache_h_notices',homediary:'cache_homediary',users:'cache_h_users'}[field];
-  if(cacheKey){ try{localStorage.removeItem(cacheKey);}catch(e){} }
   const sync=await fsGet(COLL_CONFIG,'_sync');
   const remote=sync?.[field]||0;
   const ts=Math.max(Date.now(),remote+1);
@@ -2524,31 +2478,50 @@ function backToUsers(){
 }
 
 function pinInput(d){
-  if(pinBuffer.length>=4)return;
+  if(_checkingPin||pinBuffer.length>=4)return;
   pinBuffer+=d;
   updatePinDisplay();
   if(pinBuffer.length===4) setTimeout(checkPin,200);
 }
-function pinBack(){pinBuffer=pinBuffer.slice(0,-1);updatePinDisplay();}
-function pinClear(){pinBuffer='';updatePinDisplay();}
+function pinBack(){if(_checkingPin)return;pinBuffer=pinBuffer.slice(0,-1);updatePinDisplay();}
+function pinClear(){if(_checkingPin)return;pinBuffer='';updatePinDisplay();}
 function updatePinDisplay(){
   for(let i=0;i<4;i++){
     document.getElementById('pd'+i).classList.toggle('filled',i<pinBuffer.length);
   }
 }
 
-function checkPin(){
-  if(!loginSelectedUser){ pinBuffer=''; updatePinDisplay(); return; }
-  if(String(pinBuffer)===String(loginSelectedUser.pin)){
-    currentUser = loginSelectedUser;
-    pinBuffer = '';
-    localStorage.setItem('ls_session', JSON.stringify({userId: currentUser.id, loginAt: Date.now()}));
-    document.querySelector('.login-box')?.classList.remove('pin-mode');
-    document.body.classList.add('logged-in');
-    onLogin();
-  } else {
-    document.getElementById('login-error').textContent='PINが違います。もう一度お試しください。';
-    pinBuffer=''; updatePinDisplay();
+function loginMessage(text,checking=false){
+  const el=document.getElementById('login-error');
+  el.textContent=text;
+  el.classList.toggle('checking',checking);
+}
+function loginErrorText(e){
+  if(e.code==='wrong-pin') return 'PINが違います。もう一度お試しください。';
+  if(e.code==='locked'){
+    const min=Math.ceil((e.retryAt-Date.now())/60000);
+    return min<=60?`続けて間違えたため、あと${min}分お待ちください。お急ぎの時は園長・副園長にご相談ください。`
+      :'間違いが多いため、この端末では今日はログインできません。園長・副園長にご相談ください。';
+  }
+  return e.code==='network'?API_MESSAGE.network+'。':'ログインできませんでした。もう一度お試しください。';
+}
+async function checkPin(){
+  if(_checkingPin) return;
+  const user=loginSelectedUser, pin=pinBuffer;
+  if(!user||pin.length!==4){ pinBuffer=''; updatePinDisplay(); return; }
+  _checkingPin=true;
+  loginMessage('確認しています…',true);
+  try{
+    const cacheKey=await signIn(user.id,pin);
+    // 確認中に別の人を選び直した時は入らない
+    if(loginSelectedUser!==user||!await enterApp(user.id,cacheKey)){ localStorage.removeItem('ls_session'); _auth=null; loginMessage(''); }
+    else loginMessage('');
+  }catch(e){
+    console.warn('login error:',e.code||e);
+    loginMessage(loginErrorText(e));
+  }finally{
+    _checkingPin=false; pinBuffer=''; updatePinDisplay();
+    const box=document.getElementById('pin-text-input'); if(box) box.value='';
   }
 }
 
@@ -2606,15 +2579,18 @@ function stopAutoLogoutWatcher() {
   autoLogoutTimer = null;
 }
 
-function logout(){
+// keepSession: 別のタブで別の人が入った時、その人のログインは消さない
+function logout({keepSession=false}={}){
+  closeTempPin();
+  _pullWarned=false;
   stopAutoLogoutWatcher();
   currentUser=null;pinBuffer='';loginSelectedUser=null;
   statusMonth='';statusUserId=null;
   closeAllEntries();
-  localStorage.removeItem('ls_currentUser');
-  localStorage.removeItem('ls_session');
-  localStorage.removeItem('ls_lastActiveAt');
-  try{localStorage.removeItem('ls_adminFlag');}catch(e){}
+  if(!keepSession){ localStorage.removeItem('ls_session'); localStorage.removeItem('ls_lastActiveAt'); }
+  _auth=null;
+  closeVault(); resetData();
+  const list=readStaffList(); if(list){ users=list.users; loginOrder=list.order; }
   document.querySelector('.login-box')?.classList.remove('pin-mode');
   document.body.classList.remove('logged-in');
   document.body.classList.remove('admin-user');
@@ -2622,36 +2598,46 @@ function logout(){
   document.getElementById('login-step1').classList.add('active');
   document.getElementById('login-step2').classList.remove('active');
   renderLoginUsers();
+  refreshStaffList();
 }
 
 // ==================================================
 // POST-LOGIN SETUP
 // ==================================================
+// 名前・役職に合わせて、見出しとメニューを整える
+function showUserUi(){
+  const u=currentUser;
+  const headerName=document.getElementById('header-user-name');
+  if(headerName) headerName.innerHTML=`${u.name}${hoomroomBadge(u)} <span class="role-badge role-${u.role}" style="font-size:10px;">${ROLE_LABEL[u.role]}</span>`;
+  // サイドバー要素はnullの場合がある（PC/モバイルで異なる）
+  const adminDiv=document.getElementById('admin-divider');
+  if(adminDiv) adminDiv.style.display=isAdmin(u)?'block':'none';
+  const adminSide=document.getElementById('admin-sidebar');
+  if(adminSide) adminSide.style.display=isAdmin(u)?'block':'none';
+  const inputBtn=document.getElementById('sidebar-input-btn');
+  if(inputBtn) inputBtn.style.display='block';
+  const staffName=document.getElementById('input-staff-name');
+  if(staffName) staffName.value=u.name;
+  renderBottomNav();
+  document.body.classList.toggle('admin-user', isAdmin(u));
+  updatePcAdminNav();
+}
+// ログイン中に、管理者が自分の名前や役職を変えた時
+function onUserChanged(roleChanged){
+  showUserUi();
+  if(roleChanged){ showView(isAdmin(currentUser)?'entries':'input'); showToast('役職が変更されました'); }
+}
+let _resumeWired=false;
 function onLogin(){
   startAutoLogoutWatcher();
   try{
     const u=currentUser;
-    // 管理者フラグをログインユーザーに合わせて更新
-    try{ if(isAdmin(u)) localStorage.setItem('ls_adminFlag','1'); else localStorage.removeItem('ls_adminFlag'); }catch(e){}
-    const headerName=document.getElementById('header-user-name');
-    if(headerName) headerName.innerHTML=`${u.name}${hoomroomBadge(u)} <span class="role-badge role-${u.role}" style="font-size:10px;">${ROLE_LABEL[u.role]}</span>`;
-    // サイドバー要素はnullの場合がある（PC/モバイルで異なる）
-    const adminDiv=document.getElementById('admin-divider');
-    if(adminDiv) adminDiv.style.display=isAdmin(u)?'block':'none';
-    const adminSide=document.getElementById('admin-sidebar');
-    if(adminSide) adminSide.style.display=isAdmin(u)?'block':'none';
-    const inputBtn=document.getElementById('sidebar-input-btn');
-    if(inputBtn) inputBtn.style.display='block';
-    const staffName=document.getElementById('input-staff-name');
-    if(staffName) staffName.value=u.name;
+    showUserUi();
     setDefaultDate();
     renderYearTree();
     setTimeout(checkForUpdate, 3000);
-    renderBottomNav();
     updateNoticeBadge();
     updateCommentBadge();
-    document.body.classList.toggle('admin-user', isAdmin(u));
-    updatePcAdminNav();
     cvFilter={year:null,staff:null};
     const _validViews=['input','entries','status','files','notices','homediary'];
     const _adminViews=['users','settings'];
@@ -2665,9 +2651,12 @@ function onLogin(){
     showView(_target);
     // ★追加: 自動同期(8秒ごとのFirestoreポーリング)を開始
     startListeners();
+    if(_resumeWired) return;
+    _resumeWired=true;
     // ★追加: タブが再表示されたとき(別端末で見るためにアプリを開いた瞬間)に即座に同期
     document.addEventListener('visibilitychange', ()=>{
       if(!document.hidden && currentUser){ pollData(); }
+      if(document.hidden&&_saveTimer) flushVault(); // 閉じられる前に端末へ保存する
     });
     // ★追加: ネットワーク復帰時にも即同期
     window.addEventListener('online', ()=>{ if(currentUser) pollData(); });
@@ -2913,12 +2902,14 @@ function showView(v){
     renderEntries();
   }
   if(v==='notices') renderNotices();
-  if(v==='users') renderUsersTable();
+  if(v==='users'){ renderUsersTable(); refreshLimitStatus(); }
   if(v==='settings'){
     const card = document.getElementById('staff-management-card');
     if(card) card.style.display = canExport(currentUser) ? '' : 'none';
     const trashCard = document.getElementById('trash-card');
     if(trashCard) trashCard.style.display = isAdmin(currentUser) ? '' : 'none';
+    const importBtn=document.getElementById('import-btn'); // 全員の日誌を上書きできるため管理者だけ
+    if(importBtn) importBtn.style.display = isAdmin(currentUser) ? '' : 'none';
     const ps = document.getElementById('setting-page-size');
     if(ps) ps.value = pageSize===Infinity ? 'all' : String(pageSize);
     renderDataStats();
@@ -2981,17 +2972,24 @@ async function saveEntry(isDraft=false){
   isDraft=!!isDraft;
   const date=document.getElementById('input-date').value;
   if(!date){showToast('⚠️ 日付は必須です');return;}
+  const author=currentUser.id;
+  // 日誌を一度も受け取れていない間は、その日の日誌が既にあるか分からない（二重に作らないため）
+  if(!pullMeta.since.entries){
+    await pollData();
+    if(currentUser?.id!==author) return;
+    if(!pullMeta.since.entries){ showToast('⚠️ 日誌を読み込めていないため、まだ保存できません。文章はこのまま残ります。通信を確認して、もう一度お試しください',8000); return; }
+  }
   const staff=currentUser.name;
-  const existing=entries.find(e=>e.staff===staff&&e.date===date);
+  const existing=entries.find(e=>ownsEntry(currentUser,e)&&e.date===date);
   // isDraft がない既存データは提出済み扱い
   if(isDraft&&existing&&!existing.isDraft){showToast('⚠️ 提出済みの記録は下書きに戻せません');return;}
-  const unsentKey=staff+'|'+date;
+  const unsentKey=author+'|'+date;
   const docId=String(existing?.id||(_unsentEntry?.key===unsentKey?_unsentEntry.id:Date.now()));
   const inputIds=Object.keys(INPUT_FIELDS);
   const typed=()=>JSON.stringify(inputIds.map(id=>document.getElementById(id).value));
   const sent=typed();
   const entry={
-    id:Number(docId),staff,date,
+    id:Number(docId),staffId:author,staff,date,
     weekday:document.getElementById('input-weekday').value,
     weather:document.getElementById('input-weather').value,
     fiscalYear:getFY(date),
@@ -3045,7 +3043,7 @@ async function saveEntry(isDraft=false){
     buttons.forEach(b=>{b.disabled=false;});
   }
   touchSync('entries');
-  if(currentUser?.name!==staff) return;
+  if(currentUser?.id!==author) return;
   putLocal();
   if(isDraft){
     showToast('📝 下書きを保存しました（あなただけに表示されます）');
@@ -3161,12 +3159,9 @@ function renderEntries(){
   if(listKey!==_entriesListKey){ _entriesListKey=listKey; entriesShown=pageSize; }
   const c=document.getElementById('entries-container');
   updateSelUI();
-  // データがない場合はFirebaseから再取得を試みる
-  if(!entries.length && currentUser){
+  // 最初の受信が終わるまで
+  if(!entries.length && currentUser && !pullMeta.since.entries){
     c.innerHTML=`<div class="no-data"><div class="no-data-icon">🔄</div><div class="no-data-text">読み込み中...</div></div>`;
-    fetchEntries().then(fe=>{
-      if(fe?.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); renderEntries(); }
-    }).catch(()=>{});
     return;
   }
   if(!filtered.length){
@@ -3285,10 +3280,10 @@ function renderEntryCard(e){
 const staffUser = users.find(us=>us.name===e.staff);
 const staffHB = staffUser?.homeroom?'<span class="homeroom-badge">担任</span>':'';
 const adminActions = `
-    ${e.staff === currentUser.name
+    ${ownsEntry(currentUser,e)
         ? `<button class="btn-secondary btn-sm" onclick="editEntry(${e.id})">✏️ 編集</button>`
         : ''}
-    ${isAdmin(currentUser) || e.staff === currentUser.name
+    ${isAdmin(currentUser) || ownsEntry(currentUser,e)
         ? `<button class="btn-secondary btn-sm print-btn-pc" onclick="printSingle(${e.id})">🖨</button><button class="btn-secondary btn-sm pdf-btn-mobile" onclick="savePDFSingle(${e.id})">📄</button>`
         : ''}
     ${canDeleteEntry(currentUser,e)
@@ -3307,7 +3302,7 @@ const adminActions = `
           <span class="badge badge-year">${e.fiscalYear}年度</span>
           <span>${wx} ${e.weather}</span>
           ${e.isDraft?'':confirmPillsHtml(e)}
-          ${e.staff===currentUser.name && (e.comments||[]).length>((e.commentReadBy||{})[currentUser.id]||0)?`<button class="badge" style="background:var(--confirm);color:white;border:none;cursor:pointer;" onclick="markCommentRead(${e.id})">💬 新着コメントを確認する</button>`:''}
+          ${ownsEntry(currentUser,e) && (e.comments||[]).length>((e.commentReadBy||{})[currentUser.id]||0)?`<button class="badge" style="background:var(--confirm);color:white;border:none;cursor:pointer;" onclick="markCommentRead(${e.id})">💬 新着コメントを確認する</button>`:''}
         </div>
       </div>
       <div class="entry-actions">
@@ -3504,9 +3499,9 @@ async function addComment(eid){
 // ゴミ箱（論理削除の確認・復元。管理者のみ。完全削除はしない）
 // ==================================================
 const TRASH_TYPES={
-  entries:  {label:'記録',      coll:COLL_ENTRIES,   sync:'entries',   cache:'cache_h_entries'},
-  notices:  {label:'お知らせ',  coll:COLL_NOTICES,   sync:'notices',   cache:'cache_h_notices'},
-  homediary:{label:'ホーム日誌',coll:COLL_HOMEDIARY, sync:'homediary', cache:'cache_homediary'}
+  entries:  {label:'記録',      coll:COLL_ENTRIES,   sync:'entries'},
+  notices:  {label:'お知らせ',  coll:COLL_NOTICES,   sync:'notices'},
+  homediary:{label:'ホーム日誌',coll:COLL_HOMEDIARY, sync:'homediary'}
 };
 let _trashData={entries:[],notices:[],homediary:[]};
 let _trashTab='entries';
@@ -3517,9 +3512,9 @@ async function openTrash(){
   document.getElementById('trash-list').innerHTML='<div style="text-align:center;padding:32px;color:#888;">🔄 読み込み中...</div>';
   try{
     const keys=Object.keys(TRASH_TYPES);
-    const lists=await Promise.all(keys.map(k=>fsGetAll(TRASH_TYPES[k].coll)));
+    const lists=await Promise.all(keys.map(k=>fsQuery(TRASH_TYPES[k].coll,{deleted:true})));
     keys.forEach((k,i)=>{
-      _trashData[k]=lists[i].filter(x=>x.deleted===true)
+      _trashData[k]=lists[i].docs
         .sort((a,b)=>(b.deletedAt||'').localeCompare(a.deletedAt||''));
     });
   }catch(e){
@@ -3580,10 +3575,9 @@ async function restoreTrashItem(type,id){
     showToast('⚠️ 復元に失敗しました');
     return;
   }
-  localStorage.removeItem(t.cache);
-  touchSync(t.sync);
-  // touchSyncで自端末の同期メタが最新になるため、0に戻して次のpollDataで必ず再取得させる
-  localSyncMeta[t.sync]=0;
+  await touchSync(t.sync);
+  // touchSyncで自端末の同期メタが最新になるため、-1に戻して次のpollDataで必ず再取得させる
+  localSyncMeta[t.sync]=-1;
   _trashData[type]=_trashData[type].filter(x=>String(x.id)!==String(id));
   renderTrash();
   showToast('↩ 復元しました');
@@ -3596,7 +3590,7 @@ function canDeleteEntry(u,e){
   if(!u||!e) return false;
   if(isAdmin(u)) return true;
   const confirmed = e.confirmations && e.confirmations.length>0;
-  return e.staff===u.name && !confirmed;
+  return ownsEntry(u,e) && !confirmed;
 }
 async function deleteEntry(id){
   const _de=entries.find(e=>e.id===id);
@@ -3610,7 +3604,6 @@ async function deleteEntry(id){
     return;
   }
   touchSync('entries');
-  localStorage.removeItem('cache_h_entries');
   entries=entries.filter(e=>e.id!==id);
   saveLocal();
   renderYearTree();
@@ -3684,8 +3677,10 @@ function renderUsersTable(){
                  onchange="changeRoleInline('${u.id}')">${roleOpts(u.role)}</select>`
           }
           ${hoomroomBadge(u)}
+          ${limitStatus.weakUserIds.includes(u.id)?'<span class="pin-warn" title="1234など。本人に変更をお願いしてください">⚠️ 推測しやすいPIN</span>':''}
         </div>
         <div class="drag-item-actions">
+          ${limitStatus.lockedUserIds.includes(u.id)?`<button class="btn-primary btn-sm" onclick="unlockUser('${u.id}')" title="PINの間違いが続いて停止中">停止を解除</button>`:''}
           <button class="btn-sm ${u.homeroom?'btn-primary':'btn-secondary'}" onclick="toggleHomeroom('${u.id}')">${u.homeroom?'担任中':'担任'}</button>
           <button class="btn-sm ${writesDiary(u)?'btn-primary':'btn-secondary'}" onclick="toggleWritesDiary('${u.id}')" title="記入状況の対象にするか">${writesDiary(u)?'日誌あり':'日誌なし'}</button>
           <button class="btn-secondary btn-sm" onclick="resetPin('${u.id}')">PIN</button>
@@ -3695,6 +3690,9 @@ function renderUsersTable(){
     });
     html+=`</div></div>`;
   });
+  const over=limitStatus.today>=limitStatus.limit;
+  document.getElementById('limit-notice').innerHTML=over?`⚠️ 今日はPINの間違いが${limitStatus.today}回あり、初めて使う端末からのログインを止めています。心当たりがない時は、外部から試されている可能性があります。先生が入れない時は「停止を解除」を、見当たらない時は「PIN」を押してください。`:'';
+  document.getElementById('limit-notice').style.display=over?'block':'none';
   wrap.innerHTML=`<div style="min-width:620px;">${html}</div>`;
   initDragAndDrop();
 }
@@ -3728,7 +3726,6 @@ async function toggleHomeroom(uid){
   try{
     await fsUpdateField(COLL_USERS,uid,'homeroom',newVal);
     touchSync('users');
-    localStorage.removeItem('cache_h_users');
     showToast(newVal?'✅ '+u.name+' を担任に設定しました':'✅ '+u.name+' の担任を解除しました');
   }catch(e){
     u.homeroom=!newVal;
@@ -3748,8 +3745,9 @@ async function saveUserName(uid){
   if(!u) return;
   if(!newName){inp.value=u.name; return;}
   if(newName===u.name) return;
+  if(newName.search(BAD_CHARS)>=0){inp.value=u.name; showToast('⚠️ 名前に使えない記号（< > " \' ` \\）が入っています'); return;}
   const old=u.name; u.name=newName; saveLocal(); renderLoginUsers();
-  try{await fsUpdateField(COLL_USERS,uid,'name',newName); touchSync('users'); localStorage.removeItem('cache_h_users'); showToast('✅ 名前を変更しました');}
+  try{await fsUpdateField(COLL_USERS,uid,'name',newName); touchSync('users'); applyEntries(entries); if(uid===currentUser?.id) showUserUi(); showToast('✅ 名前を変更しました');}
   catch(e){u.name=old; saveLocal(); if(inp)inp.value=old; showToast('⚠️ '+e.message);}
 }
 
@@ -3760,7 +3758,7 @@ async function saveUserGrade(uid){
   const u=users.find(x=>x.id===uid);
   if(!u||getUserGrade(u)===newGrade) return;
   u.grade=newGrade; saveLocal(); renderUsersTable(); renderLoginUsers();
-  try{await fsUpdateField(COLL_USERS,uid,'grade',newGrade); touchSync('users'); localStorage.removeItem('cache_h_users'); showToast('✅ 学年を変更しました');}
+  try{await fsUpdateField(COLL_USERS,uid,'grade',newGrade); touchSync('users'); showToast('✅ 学年を変更しました');}
   catch(e){showToast('⚠️ '+e.message);}
 }
 
@@ -3770,9 +3768,11 @@ async function changeRoleInline(uid){
   const newRole=sel.value;
   const u=users.find(x=>x.id===uid);
   if(!u||newRole===u.role) return;
-  u.role=newRole; saveLocal(); renderUsersTable(); renderLoginUsers();
-  try{await fsUpdateField(COLL_USERS,uid,'role',newRole); touchSync('users'); localStorage.removeItem('cache_h_users'); showToast('✅ '+u.name+' の役職を変更しました');}
-  catch(e){showToast('⚠️ '+e.message);}
+  if(u.role==='principal'&&!users.some(x=>x.id!==uid&&x.role==='principal')){ renderUsersTable(); showToast('⚠️ '+API_MESSAGE['last-principal']); return; }
+  const old=u.role;
+  u.role=newRole; saveLocal(); renderUsersTable();
+  try{await fsUpdateField(COLL_USERS,uid,'role',newRole); touchSync('users'); showToast('✅ '+u.name+' の役職を変更しました');}
+  catch(e){u.role=old; saveLocal(); renderUsersTable(); showToast('⚠️ '+e.message);}
 }
 
 // ============================================================
@@ -3908,24 +3908,19 @@ function dndTouchEnd(e){
 
 
 async function addUser(){
-  const name=document.getElementById('new-user-name').value.trim();
-  const gradeEl=document.getElementById('new-user-grade');
-  const grade=gradeEl?(gradeEl.value==='null'?null:gradeEl.value):null;
-  const role=document.getElementById('new-user-role').value;
-  const pin=document.getElementById('new-user-pin').value.trim()||'1234';
+  const box=k=>document.getElementById('new-user-'+k);
+  const name=box('name').value.trim(), grade=box('grade').value, role=box('role').value, pin=box('pin').value.trim();
   if(!name){showToast('氏名を入力してください');return;}
   if(users.find(u=>u.name===name)){showToast('同じ名前が既に登録されています');return;}
-  if(!/^\d{4}$/.test(pin)){showToast('PINは4桁の数字にしてください');return;}
-  const u={id:'u'+Date.now(),name,role,pin,grade};
+  if(name.search(BAD_CHARS)>=0){showToast('⚠️ 名前に使えない記号（< > " \' ` \\）が入っています');return;}
+  if(pin&&!/^\d{4}$/.test(pin)){showToast('PINは4桁の数字にしてください');return;}
   try{
-    await fsSet(COLL_USERS,u.id,u);
+    const d=await callApi('createStaff',{name,role,grade,...(pin&&{pin})},{auth:true});
+    users.push({id:d.id,name,role,grade}); saveLocal(); renderUsersTable();
     touchSync('users');
-    localStorage.removeItem('cache_h_users');
-    users.push(u); saveLocal(); renderUsersTable(); renderLoginUsers();
-    document.getElementById('new-user-name').value='';
-    document.getElementById('new-user-pin').value='';
-    showToast(name+' を追加しました');
-  }catch(e){showToast('⚠️ エラー: '+e.message);}
+    box('name').value=''; box('pin').value='';
+    showTempPin(name,d.pin);
+  }catch(e){showToast('⚠️ '+e.message);}
 }
 
 async function deleteUser(uid){
@@ -3933,40 +3928,68 @@ async function deleteUser(uid){
   if(!u)return;
   if(!confirm('「'+u.name+'」を削除しますか？（記録データは保持されます）'))return;
   try{
-    await fsDelete(COLL_USERS,uid);
+    await callApi('deleteStaff',{userId:uid},{auth:true});
+    users=users.filter(x=>x.id!==uid); saveLocal(); renderUsersTable();
     touchSync('users');
-    localStorage.removeItem('cache_h_users');
-    users=users.filter(x=>x.id!==uid); saveLocal(); renderUsersTable(); renderLoginUsers();
-  }catch(e){showToast('⚠️ エラー: '+e.message);}
+    showToast(u.name+' を削除しました');
+  }catch(e){showToast('⚠️ '+e.message);}
 }
 
 async function resetPin(uid){
   const u=users.find(x=>x.id===uid);
   if(!u)return;
-  if(!confirm(u.name+'のPINを「1234」に初期化しますか？'))return;
+  if(!confirm(u.name+'のPINを、新しい仮のPINに替えますか？\n今のPINでは入れなくなります。'))return;
   try{
-    await fsUpdateField(COLL_USERS,uid,'pin','1234');
-    localStorage.removeItem('cache_h_users');
-    showToast(u.name+' のPINを初期化しました（1234）');
-  }catch(e){showToast('⚠️ エラー: '+e.message);}
+    const d=await callApi('resetPin',{userId:uid},{auth:true});
+    showTempPin(u.name,d.pin);
+    refreshLimitStatus();
+  }catch(e){showToast('⚠️ '+e.message);}
+}
+// 仮のPINはこの画面に1回だけ出す（どこにも保存しない）
+function showTempPin(name,pin){
+  document.getElementById('temp-pin-name').textContent=name+' のPIN';
+  document.getElementById('temp-pin-text').textContent=pin;
+  document.getElementById('temp-pin').style.display='flex';
+}
+function closeTempPin(){
+  const box=document.getElementById('temp-pin');
+  if(!box) return;
+  document.getElementById('temp-pin-text').textContent='';
+  box.style.display='none';
+}
+// ログインの失敗回数・停止中の人・推測しやすいPINの人（職員管理画面を開いた時に取得）
+let limitStatus={today:0,limit:30,lockedUserIds:[],weakUserIds:[]};
+async function refreshLimitStatus(){
+  try{ limitStatus=await callApi('limitStatus',{},{auth:true}); }
+  catch(e){ console.warn('limit status error:',e.code||e); return; }
+  if(currentView==='users') renderUsersTable();
+}
+async function unlockUser(uid){
+  try{
+    await callApi('unlock',{userId:uid},{auth:true});
+    limitStatus.lockedUserIds=limitStatus.lockedUserIds.filter(x=>x!==uid);
+    renderUsersTable();
+    showToast('✅ ログインできるようにしました');
+    refreshLimitStatus();
+  }catch(e){showToast('⚠️ '+e.message);}
 }
 
 // ==================================================
 // CHANGE OWN PIN
 // ==================================================
 async function changePin(){
-  const cur=document.getElementById('pin-current').value;
-  const nw=document.getElementById('pin-new').value;
-  const conf=document.getElementById('pin-confirm').value;
-  if(cur!==currentUser.pin){showToast('⚠️ 現在のPINが違います');return;}
-  if(!/^\d{4}$/.test(nw)){showToast('⚠️ 新しいPINは4桁の数字にしてください');return;}
-  if(nw!==conf){showToast('⚠️ 確認用PINが一致しません');return;}
+  const box=k=>document.getElementById('pin-'+k);
+  const current=box('current').value, next=box('new').value;
+  if(!/^\d{4}$/.test(next)){showToast('⚠️ 新しいPINは4桁の数字にしてください');return;}
+  if(next!==box('confirm').value){showToast('⚠️ 確認用PINが一致しません');return;}
+  if(!/^\d{4}$/.test(current)){showToast('⚠️ 現在のPINが違います');return;}
   try{
-    await fsUpdateField(COLL_USERS,currentUser.id,'pin',nw);
-    currentUser.pin=nw;
-    ['pin-current','pin-new','pin-confirm'].forEach(id=>document.getElementById(id).value='');
+    const d=await callApi('changePin',{current,next,device:localStorage.getItem('ls_device')||undefined},{auth:true});
+    // 前の通行証は使えなくなるため、新しいものに替える
+    localStorage.setItem('ls_session',JSON.stringify({...readSession(),refreshToken:await acceptToken(d.token)}));
+    ['current','new','confirm'].forEach(k=>{ box(k).value=''; });
     showToast('✅ PINを変更しました');
-  }catch(e){showToast('⚠️ エラー: '+e.message);}
+  }catch(e){showToast('⚠️ '+(e.code==='wrong-pin'?'現在のPINが違います':e.code==='locked'?loginErrorText(e):e.message),6000);}
 }
 
 function renderDataStats(){
@@ -3995,7 +4018,7 @@ function buildPrintDay(e){
     </div>
     <div class="print-weekly">
       <div class="print-weekly-label">週のねらい</div>
-      <div class="print-weekly-value">${e.weeklyGoal||''}</div>
+      <div class="print-weekly-value">${escPlain(e.weeklyGoal)}</div>
     </div>
     <div class="print-date-row">
       <div class="print-date-cell">
@@ -4004,7 +4027,7 @@ function buildPrintDay(e){
       </div>
       <div class="print-date-cell" style="flex:3;">
         <div class="print-date-label">今日のねらい</div>
-        <div class="print-date-value" style="font-weight:normal;">${e.dailyGoal||''}</div>
+        <div class="print-date-value" style="font-weight:normal;">${escPlain(e.dailyGoal)}</div>
       </div>
       <div class="print-date-cell">
         <div class="print-date-label">天気</div>
@@ -4014,22 +4037,22 @@ function buildPrintDay(e){
     <div class="print-body">
       <div class="print-col-activity">
         <span class="print-col-label">活動内容</span>
-        <div class="print-col-value">${e.activity||''}</div>
+        <div class="print-col-value">${escPlain(e.activity)}</div>
       </div>
       <div class="print-col-support">
         <span class="print-col-label">保育者の援助・配慮・気づき</span>
-        <div class="print-col-value">${e.support||''}</div>
+        <div class="print-col-value">${escPlain(e.support)}</div>
       </div>
       <div class="print-col-right">
-        <div class="print-col-right-cell" style="flex:2;"><span class="print-col-label">主な活動・設定保育</span><div class="print-col-value">${e.mainActivity||''}</div></div>
-        <div class="print-col-right-cell" style="flex:1.5;"><span class="print-col-label">欠席・早退・遅刻（名前・理由）</span><div class="print-col-value">${e.absence||''}</div></div>
-        <div class="print-col-right-cell" style="flex:1.5;"><span class="print-col-label">保護者との連絡</span><div class="print-col-value">${e.guardian||''}</div></div>
-        <div class="print-col-right-cell" style="flex:2;"><span class="print-col-label">振り返り</span><div class="print-col-value">${e.reflection||''}</div></div>
+        <div class="print-col-right-cell" style="flex:2;"><span class="print-col-label">主な活動・設定保育</span><div class="print-col-value">${escPlain(e.mainActivity)}</div></div>
+        <div class="print-col-right-cell" style="flex:1.5;"><span class="print-col-label">欠席・早退・遅刻（名前・理由）</span><div class="print-col-value">${escPlain(e.absence)}</div></div>
+        <div class="print-col-right-cell" style="flex:1.5;"><span class="print-col-label">保護者との連絡</span><div class="print-col-value">${escPlain(e.guardian)}</div></div>
+        <div class="print-col-right-cell" style="flex:2;"><span class="print-col-label">振り返り</span><div class="print-col-value">${escPlain(e.reflection)}</div></div>
       </div>
     </div>
     <div class="print-episode" style="border-top:1pt solid #000;">
       <span class="print-col-label">今日の子どもの様子、つぶやき・エピソード</span>
-      <div class="print-col-value">${e.episode||''}</div>
+      <div class="print-col-value">${escPlain(e.episode)}</div>
     </div>
   </div>`;
 }
@@ -4094,40 +4117,53 @@ function printSelected(){
 // ==================================================
 function exportJSON(){
   if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
-  const data=JSON.stringify({entries,users,notices,dayoff},null,2);
+  const people=users.map(({pin,...u})=>u);
+  const data=JSON.stringify({entries,users:people,notices,dayoff,homediary:homeDiaryEntries},null,2);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='hoiku-backup-'+localDateStr()+'.json';
   a.click();
   showToast('📥 バックアップをダウンロードしました');
 }
+// サーバーが受け取れる大きさに分ける。職員を先に送る（日誌の持ち主を決めるのに使うため）
+function backupChunks(d){
+  const out=[];
+  for(const kind of ['users','entries','notices','homediary','dayoff']){
+    let part=[], size=0;
+    for(const x of Array.isArray(d[kind])?d[kind]:[]){
+      const n=JSON.stringify(x).length;
+      if(part.length&&(part.length>=200||size+n>3e6)){ out.push({kind,list:part}); part=[]; size=0; }
+      part.push(x); size+=n;
+    }
+    if(part.length) out.push({kind,list:part});
+  }
+  return out;
+}
 function importJSON(ev){
-  if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
+  if(!isAdmin(currentUser)){showToast('⚠️ 権限がありません');return;}
   const f=ev.target.files[0];if(!f)return;
   const r=new FileReader();
   r.onload=async e=>{
+    let chunks;
+    try{ chunks=backupChunks(JSON.parse(e.target.result)); }catch(e2){ showToast('⚠️ バックアップのファイルではありません'); return; }
+    const total=chunks.reduce((n,c)=>n+c.list.length,0);
+    if(!total){ showToast('⚠️ 読み込む内容がありません'); return; }
+    if(!confirm(total+'件を読み込みます。同じ記録は、バックアップの内容に置き換わります。よろしいですか？')) return;
+    let sent=0; const needPin=[];
     try{
-      const d=JSON.parse(e.target.result);
-      if(d.entries) entries=d.entries;
-      if(d.users) users=d.users;
-      if(d.notices) notices=d.notices||[];
-      if(Array.isArray(d.dayoff)) dayoff=d.dayoff; // 以前のバックアップには含まれない
-      // Firebaseへの書き込みを試みる
-      try{
-        const promises=[];
-        if(d.entries) d.entries.forEach(en=>promises.push(fsSet(COLL_ENTRIES,String(en.id),en)));
-        if(d.users) d.users.forEach(u=>promises.push(fsSet(COLL_USERS,u.id,u)));
-        if(d.notices) d.notices.forEach(n=>promises.push(fsSet(COLL_NOTICES,String(n.id),n)));
-        if(Array.isArray(d.dayoff)) d.dayoff.forEach(o=>promises.push(fsSet(COLL_DAYOFF,o.id,o)));
-        await Promise.all(promises);
-        if(Array.isArray(d.dayoff)) await touchSync('dayoff');
-        showToast('✅ Firebaseにインポートしました（'+entries.length+'件）');
-      }catch(fe){
-        showToast('✅ インポート完了（'+entries.length+'件）※Firebase未接続のため画面のみ反映');
+      for(const c of chunks){
+        showToast('読み込み中… '+sent+' / '+total+'件',60000);
+        needPin.push(...(await callApi('importBackup',{[c.kind]:c.list},{auth:true})).needPin);
+        sent+=c.list.length;
       }
-      renderYearTree();
-      renderLoginUsers();
-    }catch(e2){showToast('⚠️ 読み込みエラー: '+e2.message);}
+      showToast('✅ '+total+'件を読み込みました'+(needPin.length?`。PINのない職員が${needPin.length}人います。職員管理の「PIN」を押してください`:''),8000);
+    }catch(e2){
+      showToast(`⚠️ ${total}件のうち${sent}件で止まりました（${e2.message}）。もう一度読み込めば、残りも入ります`,8000);
+    }
+    for(const k of new Set(chunks.map(c=>c.kind))) await touchSync(k);
+    // 自分の端末にも取り込む
+    for(const k of ['users','entries','notices','homediary','dayoff']) localSyncMeta[k]=-1;
+    pollData();
   };
   r.readAsText(f);ev.target.value='';
 }
@@ -4135,7 +4171,8 @@ function importJSON(ev){
 // ==================================================
 // UTIL
 // ==================================================
-function esc(s){if(!s)return '';return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
+function escPlain(s){return s===undefined||s===null||s===false?'':String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function esc(s){return escPlain(s).replace(/\n/g,'<br>');}
 let _toastTimer=null;
 function showToast(msg,duration){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');if(_toastTimer)clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>{t.classList.remove('show');_toastTimer=null;},duration||2500);}
 
@@ -4431,7 +4468,7 @@ function onStatusClick(ev){
   else if(act==='unleave'&&user) runDayoff(()=>removeDayoff(`leave_${user.id}_${date}`),`${user.name} ${statusDateLabel(date)}のお休みを取り消しました`);
   else if(act==='write') openInputFor(date);
   else if(act==='draft'){
-    const e=entries.find(x=>x.staff===currentUser.name&&x.date===date&&x.isDraft);
+    const e=entries.find(x=>ownsEntry(currentUser,x)&&x.date===date&&x.isDraft);
     if(e&&confirmDiscardInput()) editEntry(e.id);
   }
   else if(act==='draftinfo') showToast('📝 下書きがあります（中身は本人だけが見られます）');
@@ -4444,7 +4481,7 @@ function hasUnsavedInput(){
   const text=id=>document.getElementById(id).value||'';
   const ids=Object.keys(INPUT_FIELDS);
   if(!ids.some(id=>text(id).trim())) return false;
-  const saved=entries.find(e=>e.staff===currentUser.name&&e.date===document.getElementById('input-date').value);
+  const saved=entries.find(e=>ownsEntry(currentUser,e)&&e.date===document.getElementById('input-date').value);
   return !saved||ids.some(id=>text(id)!==(saved[INPUT_FIELDS[id]]||''));
 }
 function confirmDiscardInput(){
@@ -4505,128 +4542,102 @@ async function removeDayoff(id){
 // ==================================================
 // POLLING（30秒ごとに自動同期）
 // ==================================================
-async function pollData(){
-  try{
-    // ① _sync ドキュメントのみ取得（1 read）
-    const syncDoc = await fsGet(COLL_CONFIG,'_sync');
+let _polling=null;
+function pollData(){ return _polling??=pollOnce().finally(()=>{ _polling=null; }); }
+// 最初の日誌を受け取れない時は、空の一覧を「記録なし」と思わせないよう1回だけ知らせる
+let _pullWarned=false;
+function warnNoEntries(){
+  if(pullMeta.since.entries){ _pullWarned=false; return; }
+  if(_pullWarned) return;
+  _pullWarned=true;
+  showToast('⚠️ 日誌を読み込めません。通信を確認してください。つながると自動で表示します',8000);
+}
+async function pollOnce(){
+  const me=currentUser, started=Date.now();
+  if(!me) return;
+  let sync;
+  try{ sync=await fsGet(COLL_CONFIG,'_sync',{strict:true})||{}; } // 1件だけ読む
+  catch(e){
+    if(e.http===403&&currentUser===me){ logout(); showToast('⚠️ もう一度ログインしてください',6000); } // 職員の登録がなくなった
+    else if(currentUser===me) warnNoEntries();
+    return;
+  }
+  // 職員を先に反映する（役職が変わると、受け取る日誌の範囲も変わるため）
+  const newer=k=>(sync[k]||0)>(localSyncMeta[k]??-1);
+  const attempt=async(need,fn)=>{ if(!need) return null; try{ return await fn(); }catch(e){ console.warn('poll error:',e); return null; } };
+  const nu=await attempt(newer('users'),()=>fsQuery(COLL_USERS));
+  if(currentUser!==me) return;
+  if(nu?.docs.length){ applyUsers(nu.docs); localSyncMeta.users=sync.users||0; }
+  if(!currentUser) return;
+  const user=currentUser, scope=readsAll(user)?'all':user.id;
+  if(pullMeta.scope!==scope){ entries=[]; delete pullMeta.since.entries; localSyncMeta.entries=-1; pullMeta.scope=scope; }
 
-    let needEntries, needNotices, needHomediary, needUsers, needOrder, needDayoff;
-    if(!syncDoc){
-      // _sync が未存在（初回デプロイ直後）→ 全コレクションを取得
-      needEntries = needNotices = needHomediary = needUsers = needOrder = needDayoff = true;
-    } else {
-      needEntries   = (syncDoc.entries   ||0) > (localSyncMeta.entries   ||0);
-      needNotices   = (syncDoc.notices   ||0) > (localSyncMeta.notices   ||0);
-      needHomediary = (syncDoc.homediary ||0) > (localSyncMeta.homediary ||0);
-      needUsers     = (syncDoc.users     ||0) > (localSyncMeta.users     ||0);
-      needOrder     = (syncDoc.loginOrder||0) > (localSyncMeta.loginOrder||0);
-      needDayoff    = (syncDoc.dayoff    ||0) > (localSyncMeta.dayoff    ||0);
+  const today=localDateStr();
+  const need=k=>newer(k)||!pullMeta.since[k]||pullMeta.counted[k]!==today;
+  const [ne,nn,nh,order,nd]=await Promise.all([
+    attempt(need('entries'),()=>pullChanges('entries',COLL_ENTRIES,()=>entries)),
+    attempt(need('notices'),()=>pullChanges('notices',COLL_NOTICES,()=>notices)),
+    attempt(need('homediary'),()=>pullChanges('homediary',COLL_HOMEDIARY,()=>homeDiaryEntries)),
+    attempt(newer('loginOrder'),async()=>({doc:await fsGet(COLL_CONFIG,'loginOrder',{strict:true})})),
+    attempt(newer('dayoff'),()=>fsQuery(COLL_DAYOFF)),
+  ]);
+  // 受け取っている間に保存した分があれば、古い一覧で消さないよう次回に回す
+  if(currentUser!==user) return;
+  if(_lastWrite>=started){ setTimeout(()=>{ if(currentUser===user) pollData(); },1000); return; }
+  const take=(k,r)=>{ r.done(); localSyncMeta[k]=sync[k]||0; };
+  if(ne){ take('entries',ne); applyEntries(ne.merge(entries)); }
+  warnNoEntries();
+  if(nn){ take('notices',nn); applyNotices(nn.merge(notices)); }
+  if(nh){ take('homediary',nh); applyHomeDiary(nh.merge(homeDiaryEntries)); }
+  if(nd){ dayoff=nd.docs; localSyncMeta.dayoff=sync.dayoff||0; }
+  if(order){
+    localSyncMeta.loginOrder=sync.loginOrder||0;
+    if(Array.isArray(order.doc?.order)&&JSON.stringify(order.doc.order)!==JSON.stringify(loginOrder)){
+      loginOrder=order.doc.order;
+      if(currentView==='users') renderUsersTable();
     }
-
-    // ② 変更なしなら何もしない（通常の状態 → Firestore追加読み取りゼロ）
-    if(!needEntries && !needNotices && !needHomediary && !needUsers && !needOrder && !needDayoff) return;
-
-    // ③ 変更のあるコレクションのキャッシュだけ削除して取得
-    if(needEntries)   localStorage.removeItem('cache_h_entries');
-    if(needNotices)   localStorage.removeItem('cache_h_notices');
-    if(needHomediary) localStorage.removeItem('cache_homediary');
-    if(needUsers)     localStorage.removeItem('cache_h_users');
-
-    const [nu,ne,nn,nh,orderDoc,nd] = await Promise.all([
-      needUsers     ? fetchUsers()     : Promise.resolve(null),
-      needEntries   ? fetchEntries()   : Promise.resolve(null),
-      needNotices   ? fetchNotices()   : Promise.resolve(null),
-      needHomediary ? fetchHomeDiary() : Promise.resolve(null),
-      needOrder     ? fsGet(COLL_CONFIG,'loginOrder') : Promise.resolve(null),
-      needDayoff    ? fetchDayoff()    : Promise.resolve(null),
-    ]);
-
-    // ④ localSyncMeta を更新
-    if(syncDoc){
-      if(ne)            localSyncMeta.entries   = syncDoc.entries; // 取得に失敗したら次回やり直す
-      if(needNotices)   localSyncMeta.notices   = syncDoc.notices;
-      if(needHomediary) localSyncMeta.homediary = syncDoc.homediary;
-      if(needUsers)     localSyncMeta.users     = syncDoc.users;
-      if(needOrder)     localSyncMeta.loginOrder= syncDoc.loginOrder;
-      if(nd)            localSyncMeta.dayoff    = syncDoc.dayoff;
-      try{ localStorage.setItem('ls_syncMeta', JSON.stringify(localSyncMeta)); }catch(e){}
-    }
-
-    if(nd){ dayoff=nd; saveLocal(); }
-    // ⑤ 以下は既存の同期ロジック（null チェック追加）
-    // 並び順を同期（他端末で変更された場合に反映）
-    if(orderDoc&&Array.isArray(orderDoc.order)){
-      if(JSON.stringify(orderDoc.order)!==JSON.stringify(loginOrder)){
-        loginOrder=orderDoc.order;
-        renderLoginUsers();
-        if(currentView==='users') renderUsersTable();
-      }
-    }
-    // Firebaseが空でもローカルデータを消さない（接続エラー対策）
-    if(nu&&nu.length>0){
-      if(JSON.stringify(nu.map(u=>u.id).sort())!==JSON.stringify(users.map(u=>u.id).sort())||
-         JSON.stringify(nu)!==JSON.stringify(users)){
-        users=nu;
-        saveLocal();
-        renderLoginUsers();
-        if(currentView==='users') renderUsersTable();
-      }
-    }
-    if(ne&&ne.length>0){
-      ne.sort((a,b)=>b.date.localeCompare(a.date));
-      if(JSON.stringify(ne)!==JSON.stringify(entries)){
-        const prev=entries;
-        entries=ne;
-        saveLocal();
-        renderYearTree();
-        if(currentView==='entries'){
-          if(isCommentInputActive()){
-            // 入力中はカード全体を再描画せずコメント欄のみ更新
-            refreshCommentLists(ne);
-          } else {
-            renderEntries();
-          }
-        }
-        populatePcFilters();
-      }
-    }
-    if(nn!==null&&(nn.length>0||notices.length===0)){
-      const nn_clean=nn.filter(n=>n.title&&n.authorName&&n.createdAt);
-      nn_clean.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
-
-      // ローカルのreadByをFirestoreのデータにマージ（競合防止）
-      const merged = nn_clean.map(remote => {
-        const local = notices.find(l => l.id === remote.id);
-        if (!local) return remote;
-        const remoteIds = new Set((remote.readBy || []).map(r => r.userId));
-        const localOnly = (local.readBy || []).filter(r => !remoteIds.has(r.userId));
-        return { ...remote, readBy: [...(remote.readBy || []), ...localOnly] };
-      });
-
-      if(JSON.stringify(merged)!==JSON.stringify(notices)){
-        const prevIds=knownNoticeIds;
-        notices=merged;
-        knownNoticeIds=new Set(merged.map(n=>n.id));
-        saveLocal();
-        updateNoticeBadge();
-        if(currentView==='notices') renderNotices();
-        if(prevIds!==null&&currentUser){
-          const fresh=merged.filter(n=>!prevIds.has(n.id)&&canSeeNotice(currentUser,n)&&!(n.readBy||[]).find(r=>r.userId===currentUser.id));
-          if(fresh.length>0) showNoticeAlert(fresh[0]);
-        }
-      }
-    }
-    // ホーム日誌の同期
-    if(nh&&nh.length>0){
-      nh.sort((a,b)=>b.date.localeCompare(a.date));
-      if(JSON.stringify(nh)!==JSON.stringify(homeDiaryEntries)){
-        homeDiaryEntries=nh;
-        saveLocal();
-        if(currentView==='homediary') renderHomeDiaryList();
-      }
-    }
-    if(currentView==='status'&&(needEntries||needDayoff||needUsers)) renderStatusView();
-  }catch(e){ console.warn('poll error:',e); }
+  }
+  if(nu||ne||nn||nh||nd||order) saveLocal();
+  if(currentView==='status'&&(nu||ne||nd)) renderStatusView();
+}
+function applyUsers(list){
+  if(JSON.stringify(list)===JSON.stringify(users)) return;
+  users=list;
+  const before=currentUser, me=users.find(u=>u.id===before.id);
+  if(!me){ logout(); return; }
+  currentUser=me;
+  if(['name','role','homeroom'].some(k=>me[k]!==before[k])) onUserChanged(me.role!==before.role);
+  applyEntries(entries);
+  if(currentView==='users') renderUsersTable();
+}
+function applyEntries(list){
+  const next=bindStaffNames(list,users).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(JSON.stringify(next)===JSON.stringify(entries)) return;
+  entries=next;
+  renderYearTree(); renderYearTabs();
+  if(currentView==='entries'){
+    if(isCommentInputActive()) refreshCommentLists(entries); // 入力中はカード全体を再描画せずコメント欄のみ更新
+    else renderEntries();
+  }
+  updateCommentBadge();
+  populatePcFilters();
+}
+function applyNotices(list){
+  const next=list.filter(n=>n.title&&n.authorName&&n.createdAt).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const before=knownNoticeIds;
+  knownNoticeIds=new Set(next.map(n=>n.id));
+  if(JSON.stringify(next)===JSON.stringify(notices)) return;
+  notices=next;
+  updateNoticeBadge();
+  if(currentView==='notices') renderNotices();
+  const fresh=before?next.filter(n=>!before.has(n.id)&&canSeeNotice(currentUser,n)&&!(n.readBy||[]).find(r=>r.userId===currentUser.id)):[];
+  if(fresh.length) showNoticeAlert(fresh[0]);
+}
+function applyHomeDiary(list){
+  const next=[...list].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(JSON.stringify(next)===JSON.stringify(homeDiaryEntries)) return;
+  homeDiaryEntries=next;
+  if(currentView==='homediary') renderHomeDiaryList();
 }
 function startListeners(){
   stopListeners();
@@ -4659,7 +4670,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261227-002'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261227-004'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
@@ -4861,6 +4872,7 @@ async function postNotice(){
 
   try {
     await fsSet(COLL_NOTICES, String(n.id), n);
+    applyNotices([...notices, n]); saveLocal(); // 自分の投稿は次の受信に出てこないため
     touchSync('notices');
     document.getElementById('notice-title').value = '';
     document.getElementById('notice-body').value  = '';
@@ -4882,33 +4894,11 @@ async function markNoticeRead(nid){
   if (btn) { btn.disabled = true; btn.textContent = '処理中…'; }
 
   try {
-    // Firestoreから最新のreadByを取得してマージ（競合防止）
-    const latest = await fsGet(COLL_NOTICES, String(nid));
-    const latestReadBy = latest?.readBy || [];
-
-    // すでに最新データでも確認済みならスキップ
-    if (latestReadBy.find(r => r.userId === currentUser.id)) {
-      // ローカルを最新に合わせる
-      n.readBy = latestReadBy;
-      saveLocal();
-      updateNoticeBadge();
-      if (currentView === 'notices') renderNotices();
-      return;
-    }
-
-    // 自分の確認を追加
-    const newReadBy = [
-      ...latestReadBy,
-      { userId: currentUser.id, userName: currentUser.name, role: currentUser.role, readAt: new Date().toISOString() }
-    ];
-
-    // Firestoreに書き込み
-    localStorage.removeItem('cache_h_notices');
-    await fsUpdateField(COLL_NOTICES, String(nid), 'readBy', newReadBy);
+    // 他の人の確認を残したまま、自分の分だけを足す
+    const mine = { userId: currentUser.id, userName: currentUser.name, role: currentUser.role, readAt: new Date().toISOString() };
+    n.readBy = await fsUpdateLatest(COLL_NOTICES, String(nid), 'readBy', list => [...(list || []), mine]);
     touchSync('notices');
 
-    // ローカルも更新
-    n.readBy = newReadBy;
     saveLocal();
     updateNoticeBadge();
     if (currentView === 'notices') renderNotices();
@@ -4932,7 +4922,6 @@ async function deleteNotice(nid){
     return;
   }
   touchSync('notices');
-  localStorage.removeItem('cache_h_notices');
   notices = notices.filter(n => n.id !== nid);
   saveLocal();
   updateNoticeBadge();
@@ -4961,7 +4950,7 @@ function updateNoticeBadge(){
 
 function unreadCommentEntriesForUser(u){
   if(!u) return [];
-  return entries.filter(e=>e.staff===u.name && ((e.comments||[]).length > ((e.commentReadBy||{})[u.id]||0)));
+  return entries.filter(e=>ownsEntry(u,e) && ((e.comments||[]).length > ((e.commentReadBy||{})[u.id]||0)));
 }
 
 function updateCommentBadge(){
@@ -5000,7 +4989,8 @@ async function markCommentRead(eid){
   saveLocal();
   renderEntries();
   try{
-    await fsUpdateField(COLL_ENTRIES,String(eid),'commentReadBy',newMap);
+    const id=currentUser.id; // 自分の既読だけを書く（他の人の分を古い内容で上書きしない）
+    await fsUpdateFields(COLL_ENTRIES,String(eid),{commentReadBy:{[id]:newMap[id]}},{mask:['commentReadBy.`'+id+'`']});
     touchSync('entries');
     showToast('✅ コメントを確認しました');
   }catch(err){
@@ -5466,7 +5456,7 @@ function loadDraftToForm(id) {
 }
 
 // 下書き保存：Firestoreにも保存して全員に共有
-function saveDraftHomeDiary() {
+async function saveDraftHomeDiary() {
   const entry = _buildHdEntry();
   if (!entry) return;
 
@@ -5507,29 +5497,28 @@ function saveDraftHomeDiary() {
     }
   }
 
+  try{ await fsSet(COLL_HOMEDIARY, String(entry.id), entry); }
+  catch(e){ showToast('⚠️ 下書きの共有に失敗しました。もう一度保存してください。'); return; }
+  touchSync('homediary');
   homeDiaryEntries = homeDiaryEntries.filter(e => e.id !== entry.id);
   homeDiaryEntries.push(entry);
   homeDiaryEntries.sort((a,b) => b.date.localeCompare(a.date));
   saveLocal();
-  localStorage.removeItem('cache_homediary');
-
-  fsSet(COLL_HOMEDIARY, String(entry.id), entry)
-    .then(() => { touchSync('homediary'); showToast('📝 下書きを保存しました（全員に共有されました）'); })
-    .catch(() => showToast('⚠️ 下書きの共有に失敗しました。もう一度保存してください。'));
+  showToast('📝 下書きを保存しました（全員に共有されました）');
 }
 
 // 確定保存：localStorageとFirestore両方に保存
-function saveHomeDiaryEntry() {
+async function saveHomeDiaryEntry() {
   const entry = _buildHdEntry();
   if (!entry) return;
   entry.isDraft = false;
+  try{ await fsSet(COLL_HOMEDIARY, String(entry.id), entry); }
+  catch(e){ console.warn('Firebase save error:',e); showToast('⚠️ 保存できませんでした。通信を確認して、もう一度お試しください',6000); return; }
+  touchSync('homediary');
   homeDiaryEntries = homeDiaryEntries.filter(e=>e.id!==entry.id);
   homeDiaryEntries.push(entry);
   homeDiaryEntries.sort((a,b)=>b.date.localeCompare(a.date));
   saveLocal();
-  fsSet(COLL_HOMEDIARY, String(entry.id), entry)
-    .then(()=>touchSync('homediary'))
-    .catch(e=>console.warn('Firebase save error:',e));
   // フォームをまっさらにリセット
   _resetHdForm();
   showToast('💾 確定保存しました');
@@ -5603,7 +5592,6 @@ async function deleteHomeDiary(id) {
     return;
   }
   touchSync('homediary');
-  localStorage.removeItem('cache_homediary');
   homeDiaryEntries = homeDiaryEntries.filter(e=>e.id!==id);
   saveLocal();
   renderHomeDiaryList();
@@ -5617,9 +5605,9 @@ function _buildHdpHTML(id){
   const act1430 = e.activities['14:30']||{};
   const splitRows = `<tr>
       <td class="hdp-time">14:30</td>
-      <td class="hdp-cell">${(act1430.junior||'').replace(/\n/g,'<br>')}</td>
-      <td class="hdp-cell">${(act1430.middle||'').replace(/\n/g,'<br>')}</td>
-      <td class="hdp-cell">${(act1430.senior||'').replace(/\n/g,'<br>')}</td>
+      <td class="hdp-cell">${esc(act1430.junior)}</td>
+      <td class="hdp-cell">${esc(act1430.middle)}</td>
+      <td class="hdp-cell">${esc(act1430.senior)}</td>
     </tr>
     <tr>
       <td class="hdp-time">15:00</td>
@@ -5632,7 +5620,7 @@ function _buildHdpHTML(id){
     const label = t==='15:30' ? '15:30〜' : t;
     return `<tr style="background:#fff;">
       <td class="hdp-time">${label}</td>
-      <td colspan="3" class="hdp-cell">${(a.all||'').replace(/\n/g,'<br>')}</td>
+      <td colspan="3" class="hdp-cell">${esc(a.all)}</td>
     </tr>`;
   }).join('');
   const actRows = splitRows + mergedRows;
@@ -5677,11 +5665,11 @@ function _buildHdpHTML(id){
               <div class="hdp-duty">${mainDutyHTML}</div>
             </div>
           </div>
-          <div class="hdp-rs"><div class="hdp-rl">共有事項</div><div class="hdp-rv">${(e.sharedInfo||'').replace(/\n/g,'<br>')}</div></div>
-          <div class="hdp-rs"><div class="hdp-rl">園から</div><div class="hdp-rv">${(e.fromSchool||'').replace(/\n/g,'<br>')}</div></div>
-          <div class="hdp-rs"><div class="hdp-rl">保護者から</div><div class="hdp-rv">${(e.fromParents||'').replace(/\n/g,'<br>')}</div></div>
-          <div class="hdp-rs"><div class="hdp-rl">忘れ物・探し物</div><div class="hdp-rv">${(e.lostItems||'').replace(/\n/g,'<br>')}</div></div>
-          <div class="hdp-rs hdp-rs-flex"><div class="hdp-rl">子どもたちの様子</div><div class="hdp-rv">${(e.childrenNotes||'').replace(/\n/g,'<br>')}</div></div>
+          <div class="hdp-rs"><div class="hdp-rl">共有事項</div><div class="hdp-rv">${esc(e.sharedInfo)}</div></div>
+          <div class="hdp-rs"><div class="hdp-rl">園から</div><div class="hdp-rv">${esc(e.fromSchool)}</div></div>
+          <div class="hdp-rs"><div class="hdp-rl">保護者から</div><div class="hdp-rv">${esc(e.fromParents)}</div></div>
+          <div class="hdp-rs"><div class="hdp-rl">忘れ物・探し物</div><div class="hdp-rv">${esc(e.lostItems)}</div></div>
+          <div class="hdp-rs hdp-rs-flex"><div class="hdp-rl">子どもたちの様子</div><div class="hdp-rv">${esc(e.childrenNotes)}</div></div>
         </div>
       </div>
       <table class="hdp-count">
@@ -5962,6 +5950,18 @@ init();
   </div>
 </div>
   
+<!-- 仮のPIN（1回だけ表示） -->
+<div id="temp-pin" class="excel-modal-overlay" style="display:none;">
+  <div class="excel-modal" style="max-width:360px;">
+    <div class="excel-modal-header"><h3 id="temp-pin-name"></h3></div>
+    <div class="excel-modal-body" style="text-align:center;">
+      <div id="temp-pin-text" class="temp-pin-text"></div>
+      <p style="font-size:13px;color:var(--text-light);margin:8px 0 16px;">本人に伝えてください。閉じると、もう表示できません。<br>本人は設定画面から好きな番号に変えられます。</p>
+      <button class="btn-primary full" onclick="closeTempPin()">伝えたので閉じる</button>
+    </div>
+  </div>
+</div>
+
 <!-- ゴミ箱 モーダル（管理者のみ） -->
 <div id="trash-modal" class="excel-modal-overlay" style="display:none;" onclick="if(event.target===this)closeTrash()">
   <div class="excel-modal" style="max-width:640px;">

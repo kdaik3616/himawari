@@ -1,9 +1,113 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 認証済みユーザーのみ読み書き可
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+    // 役職は毎回最新の職員情報で判断する（変更・削除がすぐ効くように）
+    function uid() { return request.auth.uid; }
+    function myDoc() { return /databases/$(database)/documents/h_users/$(request.auth.uid); }
+    function isStaff() { return request.auth != null && exists(myDoc()); }
+    function me() { return get(myDoc()).data; }
+    function isMgr() { return isStaff() && me().role in ['principal', 'vice_principal', 'advisor']; }
+    function readsAll() { return isMgr() || (isStaff() && me().role == 'free'); }
+
+    function old() { return resource.data; }
+    function new() { return request.resource.data; }
+    function changed() { return new().diff(old()).affectedKeys(); }
+    // 差分の読み取りに使う更新時刻は、必ずサーバーの時計で付ける
+    function stamped() { return new().updatedAt == request.time; }
+
+    function trashOnly() { return changed().hasOnly(['deleted', 'deletedAt', 'deletedById', 'deletedByName', 'updatedAt']); }
+    function trashing() { return trashOnly() && new().deleted == true && new().deletedById == uid(); }
+    function restoring() { return trashOnly() && new().deleted == false; }
+    function alive() { return old().get('deleted', false) != true; }
+    // 前の分を変えずに、自分の1件を末尾に足しただけか
+    function appendedMine(before, after) {
+      return after.size() == before.size() + 1
+        && (before.size() == 0 || after[0:before.size()] == before)
+        && signed(after[before.size()]);
     }
+    // 名前と役職も本人のもの
+    function signed(x) { return x.userId == uid() && x.userName == me().name && x.role == me().role; }
+    function text(k) { return new().get(k, '') is string; }
+    function sameId(id) { return string(new().id) == id; }
+
+    match /h_entries/{id} {
+      function mine() { return isStaff() && old().staffId == uid(); }
+      function confirmed() { return old().get('confirmations', []) != null && old().get('confirmations', []).size() > 0; }
+
+      function shaped() {
+        return sameId(id) && new().date is string && new().date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && new().get('fiscalYear', 0) is number
+          && text('weekday') && text('weather') && text('weeklyGoal') && text('dailyGoal') && text('activity') && text('support')
+          && text('mainActivity') && text('absence') && text('guardian') && text('reflection') && text('episode');
+      }
+
+      allow read: if readsAll() || (isStaff() && old().staffId == uid());
+      allow create: if isStaff() && stamped() && shaped()
+        && new().staffId == uid() && new().staff == me().name
+        && new().get('confirmations', []).size() == 0 && new().get('comments', []).size() == 0
+        && new().get('deleted', false) == false;
+      // 本文
+      allow update: if stamped() && mine() && alive() && shaped()
+        && changed().hasOnly(['id', 'staff', 'date', 'weekday', 'weather', 'fiscalYear', 'weeklyGoal', 'dailyGoal', 'activity', 'support',
+          'mainActivity', 'absence', 'guardian', 'reflection', 'episode', 'isDraft', 'savedAt', 'submittedAt', 'deleted', 'updatedAt'])
+        && new().staff == me().name && new().get('deleted', false) == false;
+      // 確認
+      allow update: if stamped() && isMgr() && changed().hasOnly(['confirmations', 'updatedAt']);
+      // コメント
+      allow update: if stamped() && (isMgr() || mine()) && changed().hasOnly(['comments', 'updatedAt'])
+        && appendedMine(old().get('comments', []), new().comments)
+        && new().comments[new().comments.size() - 1].text is string;
+      // コメントの既読
+      allow update: if stamped() && mine() && changed().hasOnly(['commentReadBy', 'updatedAt'])
+        && new().commentReadBy.diff(old().get('commentReadBy', {})).affectedKeys().hasOnly([uid()]);
+      // ゴミ箱へ・復元
+      allow update: if stamped() && trashing() && (isMgr() || (mine() && !confirmed()));
+      allow update: if stamped() && restoring() && isMgr();
+    }
+
+    match /h_notices/{id} {
+      function author() { return isStaff() && ('authorId' in old() ? old().authorId == uid() : old().get('authorName', '') == me().name); }
+
+      allow read: if isStaff();
+      allow create: if isStaff() && stamped() && sameId(id) && text('title') && text('body')
+        && new().authorId == uid() && new().authorName == me().name && new().authorRole == me().role
+        && (new().readBy.size() == 0 || (new().readBy.size() == 1 && signed(new().readBy[0])));
+      allow update: if stamped() && isStaff() && changed().hasOnly(['readBy', 'updatedAt']) && appendedMine(old().get('readBy', []), new().readBy);
+      allow update: if stamped() && trashing() && (isMgr() || author());
+      allow update: if stamped() && restoring() && isMgr();
+    }
+
+    match /homediary/{id} {
+      allow read: if isStaff();
+      allow create: if isStaff() && stamped() && sameId(id);
+      allow update: if stamped() && isStaff() && sameId(id) && alive() && new().get('deleted', false) != true;
+      allow update: if stamped() && isMgr() && (trashing() || restoring());
+    }
+
+    match /h_dayoff/{id} {
+      allow read: if isStaff();
+      allow write: if isMgr();
+    }
+
+    // 追加・削除と暗証番号は、サーバー機能だけが行う
+    match /h_users/{id} {
+      allow read: if isStaff();
+      allow update: if isMgr()
+        && changed().hasOnly(['name', 'role', 'grade', 'homeroom', 'writesDiary'])
+        && new().name is string && new().name.size() > 0 && !new().name.matches('.*[<>"\'`].*')
+        && new().role in ['principal', 'vice_principal', 'advisor', 'head_teacher', 'asst_head', 'senior', 'middle', 'junior', 'sesame', 'staff', 'free', 'part_time'];
+    }
+
+    match /h_config/loginOrder {
+      allow read: if isStaff();
+      allow create, update: if isMgr();
+    }
+    match /h_config/_sync {
+      function num(k) { return new().get(k, 0) is int; }
+      allow read: if isStaff();
+      allow create, update: if isStaff()
+        && new().keys().hasOnly(['entries', 'notices', 'homediary', 'users', 'loginOrder', 'dayoff'])
+        && num('entries') && num('notices') && num('homediary') && num('users') && num('loginOrder') && num('dayoff');
+    }
+    // ここに書いていないもの（h_secrets・h_limits・h_devices など）は、誰も読み書きできない
   }
 }

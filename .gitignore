@@ -1,0 +1,10 @@
+node_modules/
+private/
+functions/.secret.local
+*-debug.log
+
+# 鍵のファイル（公開しない）
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+application_default_credentials.json
