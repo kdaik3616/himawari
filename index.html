@@ -1965,8 +1965,9 @@ const COLL_ENTRIES = 'h_entries';
 const COLL_NOTICES = 'h_notices';
 const COLL_HOMEDIARY = 'homediary';
 const COLL_CONFIG  = 'h_config';
+const COLL_DAYOFF  = 'h_dayoff'; // 休園日・職員のお休み
 let pollInterval = null;
-let localSyncMeta = {entries:0, notices:0, homediary:0, users:0, loginOrder:0};
+let localSyncMeta = {entries:0, notices:0, homediary:0, users:0, loginOrder:0, dayoff:0};
 
 // Firestore型変換
 function toFSVal(v){
@@ -2055,7 +2056,8 @@ async function getFbAuthToken(){
   return null;
 }
 
-async function fsGetAll(coll){
+// strict: 途中でも失敗したら例外にする（「0件」と「取得失敗」を区別したい時に使う）
+async function fsGetAll(coll,{strict=false}={}){
   try{
     const token=await getFbAuthToken();
     const headers=token?{'Authorization':`Bearer ${token}`}:{};
@@ -2071,6 +2073,7 @@ async function fsGetAll(coll){
           _showFbConnError('Firestore読み取り拒否('+r.status+'): '+msg+' — Firestoreルールを確認してください');
         }
         console.warn('[fsGetAll]',coll,r.status,msg);
+        if(strict) throw new Error(msg);
         return all.length?all:[];
       }
       const d=await r.json();
@@ -2079,6 +2082,7 @@ async function fsGetAll(coll){
     }while(pageToken);
     return all;
   }catch(e){
+    if(strict) throw e;
     if(e instanceof TypeError){
       _showFbConnError('Firestoreへの接続に失敗しました。ネットワーク・DNS・広告ブロッカーを確認してください');
     }else{
@@ -2136,6 +2140,11 @@ async function fetchHomeDiary(){
   return data.filter(x=>!x.deleted);
 }
 
+// 失敗は null、0件は []
+async function fetchDayoff(){
+  try{ return await fsGetAll(COLL_DAYOFF,{strict:true}); }
+  catch(e){ console.warn('dayoff fetch error:',e); return null; }
+}
 async function fsGet(coll,docId){
   try{
     const token=await getFbAuthToken();
@@ -2253,6 +2262,7 @@ async function fsSoftDelete(coll,docId,deleted){
 // ==================================================
 let entries=[];
 let users=[];
+let dayoff=[]; // 休園日 {id,type:'closed',from,to,label} ／ 個人のお休み {id,type:'leave',userId,date}
 let currentUser=null; // logged-in user
 let cvFilter={year:null,staff:null};
 let loginOrder=null; // Firestoreから取得・キャッシュする並び順
@@ -2324,6 +2334,7 @@ async function init(){
   }catch(e){}
   // ホーム日誌は起動時にローカルから復元していないため、初回ポーリングで必ず取得する
   localSyncMeta.homediary=0;
+  if(!localStorage.getItem('ls_dayoff')) localSyncMeta.dayoff=0;
   // 端末にユーザーが1人もいない初回だけは同期を待ってからログイン画面を出す
   if(!users.length){
     await syncOnStartup();
@@ -2422,6 +2433,8 @@ function loadLocal(){
     let n=localStorage.getItem('ls_notices')
           ||localStorage.getItem('hoiku-notices-v1');
     let h=localStorage.getItem('ls_homediary');
+    const off=localStorage.getItem('ls_dayoff');
+    if(off) dayoff=JSON.parse(off);
     if(u) users=JSON.parse(u);
     if(e){ entries=JSON.parse(e); entries.sort((a,b)=>b.date.localeCompare(a.date)); }
     if(n) notices=JSON.parse(n);
@@ -2435,6 +2448,7 @@ function saveLocal(){
     localStorage.setItem('ls_entries', JSON.stringify(entries));
     localStorage.setItem('ls_notices', JSON.stringify(notices));
     localStorage.setItem('ls_homediary', JSON.stringify(homeDiaryEntries));
+    localStorage.setItem('ls_dayoff', JSON.stringify(dayoff));
   }catch(_){}
 }
 
@@ -4191,7 +4205,7 @@ function printSelected(){
 // ==================================================
 function exportJSON(){
   if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
-  const data=JSON.stringify({entries,users,notices},null,2);
+  const data=JSON.stringify({entries,users,notices,dayoff},null,2);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
   a.download='hoiku-backup-'+localDateStr()+'.json';
@@ -4208,13 +4222,16 @@ function importJSON(ev){
       if(d.entries) entries=d.entries;
       if(d.users) users=d.users;
       if(d.notices) notices=d.notices||[];
+      if(Array.isArray(d.dayoff)) dayoff=d.dayoff; // 以前のバックアップには含まれない
       // Firebaseへの書き込みを試みる
       try{
         const promises=[];
         if(d.entries) d.entries.forEach(en=>promises.push(fsSet(COLL_ENTRIES,String(en.id),en)));
         if(d.users) d.users.forEach(u=>promises.push(fsSet(COLL_USERS,u.id,u)));
         if(d.notices) d.notices.forEach(n=>promises.push(fsSet(COLL_NOTICES,String(n.id),n)));
+        if(Array.isArray(d.dayoff)) d.dayoff.forEach(o=>promises.push(fsSet(COLL_DAYOFF,o.id,o)));
         await Promise.all(promises);
+        if(Array.isArray(d.dayoff)) await touchSync('dayoff');
         showToast('✅ Firebaseにインポートしました（'+entries.length+'件）');
       }catch(fe){
         showToast('✅ インポート完了（'+entries.length+'件）※Firebase未接続のため画面のみ反映');
@@ -4466,6 +4483,36 @@ function closedCandidates(month,targets,index,offList,today){
 }
 
 // ==================================================
+// お休みの登録（管理者のみ）
+// ==================================================
+async function saveDayoff(rec){
+  if(!isAdmin(currentUser)) return false;
+  try{ await fsSet(COLL_DAYOFF,rec.id,rec); }
+  catch(e){ showToast('⚠️ お休みを保存できませんでした。もう一度お試しください'); return false; }
+  dayoff=[...dayoff.filter(o=>o.id!==rec.id),rec];
+  saveLocal();
+  await touchSync('dayoff');
+  return true;
+}
+function addLeave(userId,date){
+  return saveDayoff({id:`leave_${userId}_${date}`,type:'leave',userId,date});
+}
+async function addClosed(from,to,label){
+  if(!from||!to){showToast('⚠️ 開始日と終了日を選んでください');return false;}
+  if(from>to){showToast('⚠️ 期間の指定が逆です');return false;}
+  return saveDayoff({id:'closed_'+Date.now(),type:'closed',from,to,label:label.trim()||'休園日'});
+}
+async function removeDayoff(id){
+  if(!isAdmin(currentUser)) return false;
+  try{ await fsDelete(COLL_DAYOFF,id); }
+  catch(e){ showToast('⚠️ お休みを取り消せませんでした。もう一度お試しください'); return false; }
+  dayoff=dayoff.filter(o=>o.id!==id);
+  saveLocal();
+  await touchSync('dayoff');
+  return true;
+}
+
+// ==================================================
 // POLLING（30秒ごとに自動同期）
 // ==================================================
 async function pollData(){
@@ -4473,32 +4520,34 @@ async function pollData(){
     // ① _sync ドキュメントのみ取得（1 read）
     const syncDoc = await fsGet(COLL_CONFIG,'_sync');
 
-    let needEntries, needNotices, needHomediary, needUsers, needOrder;
+    let needEntries, needNotices, needHomediary, needUsers, needOrder, needDayoff;
     if(!syncDoc){
       // _sync が未存在（初回デプロイ直後）→ 全コレクションを取得
-      needEntries = needNotices = needHomediary = needUsers = needOrder = true;
+      needEntries = needNotices = needHomediary = needUsers = needOrder = needDayoff = true;
     } else {
       needEntries   = (syncDoc.entries   ||0) > (localSyncMeta.entries   ||0);
       needNotices   = (syncDoc.notices   ||0) > (localSyncMeta.notices   ||0);
       needHomediary = (syncDoc.homediary ||0) > (localSyncMeta.homediary ||0);
       needUsers     = (syncDoc.users     ||0) > (localSyncMeta.users     ||0);
       needOrder     = (syncDoc.loginOrder||0) > (localSyncMeta.loginOrder||0);
+      needDayoff    = (syncDoc.dayoff    ||0) > (localSyncMeta.dayoff    ||0);
     }
 
     // ② 変更なしなら何もしない（通常の状態 → Firestore追加読み取りゼロ）
-    if(!needEntries && !needNotices && !needHomediary && !needUsers && !needOrder) return;
+    if(!needEntries && !needNotices && !needHomediary && !needUsers && !needOrder && !needDayoff) return;
 
     // ③ 変更のあるコレクションのキャッシュだけ削除して取得
     if(needEntries)   localStorage.removeItem('cache_h_entries');
     if(needNotices)   localStorage.removeItem('cache_h_notices');
     if(needHomediary) localStorage.removeItem('cache_homediary');
 
-    const [nu,ne,nn,nh,orderDoc] = await Promise.all([
+    const [nu,ne,nn,nh,orderDoc,nd] = await Promise.all([
       needUsers     ? fetchUsers()     : Promise.resolve(null),
       needEntries   ? fetchEntries()   : Promise.resolve(null),
       needNotices   ? fetchNotices()   : Promise.resolve(null),
       needHomediary ? fetchHomeDiary() : Promise.resolve(null),
       needOrder     ? fsGet(COLL_CONFIG,'loginOrder') : Promise.resolve(null),
+      needDayoff    ? fetchDayoff()    : Promise.resolve(null),
     ]);
 
     // ④ localSyncMeta を更新
@@ -4508,9 +4557,11 @@ async function pollData(){
       if(needHomediary) localSyncMeta.homediary = syncDoc.homediary;
       if(needUsers)     localSyncMeta.users     = syncDoc.users;
       if(needOrder)     localSyncMeta.loginOrder= syncDoc.loginOrder;
+      if(nd)            localSyncMeta.dayoff    = syncDoc.dayoff;
       try{ localStorage.setItem('ls_syncMeta', JSON.stringify(localSyncMeta)); }catch(e){}
     }
 
+    if(nd){ dayoff=nd; saveLocal(); }
     // ⑤ 以下は既存の同期ロジック（null チェック追加）
     // 並び順を同期（他端末で変更された場合に反映）
     if(orderDoc&&Array.isArray(orderDoc.order)){
