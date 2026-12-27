@@ -51,9 +51,14 @@ await both('更新時刻なしで変更', d => d.update('h_entries/1001', { acti
 await both('確認を付ける', d => d.update('h_entries/1001', { confirmations: [{ userId: 'u1' }] }), MGR, [...NONMGR, ...OUT]);
 const c1 = { id: 1, userId: 'u1', text: '前のコメント' };
 const comment = (list, before = []) => async d => { await admin.update('h_entries/1001', { comments: before }); return d.update('h_entries/1001', { comments: list }); };
-const by = id => ({ id: 2, userId: id, text: '追加' });
+const by = id => ({ id: 2, userId: id, userName: seed.h_users[id].name, role: seed.h_users[id].role, text: '追加' });
 for (const u of ['ua', ...MGR]) await both('コメント', comment([c1, by(u)], [c1]), [u], []);
 await both('最初のコメント', comment([by('ua')]), ['ua'], ['ub', 'ud', 'u1']);
+for (const over of [{ userName: '園長' }, { role: 'principal' }, { text: 5 }]) await both('名乗りを偽ったコメント ' + Object.keys(over), comment([{ ...by('ua'), ...over }]), [], ['ua']);
+for (const over of [{ id: 1002 }, { weather: { a: 1 } }, { activity: 5 }, { fiscalYear: 'x' }, { date: '<b>' }]) {
+  await both('形の違う日誌の作成 ' + Object.keys(over), make(over), [], ['ua']);
+  await both('形の違う日誌への変更 ' + Object.keys(over), d => d.update('h_entries/1001', over), [], ['ua']);
+}
 await both('既存のコメントの書き換え', comment([{ ...c1, text: '改ざん' }, by('ua')], [c1]), [], ['ua']);
 await both('コメントの削除', comment([], [c1]), [], ['ua', 'u1']);
 await both('コメントの既読（自分）', d => d.update('h_entries/1001', { commentReadBy: { ua: 1 } }), ['ua'], ['u1', 'ub']);
@@ -73,10 +78,13 @@ for (const p of ['h_entries/1001', 'h_notices/n1', 'homediary/5001', 'h_users/ub
 await both('お休みの完全削除', d => d.remove('h_dayoff/off1'), MGR, NONMGR);
 
 // お知らせ
-const notice = u => ({ id: 9, title: 't', body: 'b', authorId: u, authorName: seed.h_users[u].name, readBy: [{ userId: u }] });
+const reader = u => ({ userId: u, userName: seed.h_users[u].name, role: seed.h_users[u].role });
+const notice = u => ({ id: 9, title: 't', body: 'b', authorId: u, authorName: seed.h_users[u].name, authorRole: seed.h_users[u].role, readBy: [reader(u)] });
 for (const u of ALL) await both('お知らせの投稿', d => d.create('h_notices/9', notice(u)), [u], []);
 await both('作者を偽った投稿', d => d.create('h_notices/9', notice('u1')), [], ['ua', ...OUT]);
-await both('お知らせの既読', d => d.update('h_notices/n1', { readBy: [{ userId: 'ub' }] }), ['ub'], ['ua', ...OUT]);
+await both('お知らせの既読', d => d.update('h_notices/n1', { readBy: [reader('ub')] }), ['ub'], ['ua', ...OUT]);
+await both('名乗りを偽った既読', d => d.update('h_notices/n1', { readBy: [{ ...reader('ub'), userName: '園長' }] }), [], ['ub']);
+for (const over of [{ authorRole: 'principal' }, { id: 10 }, { title: 5 }, { readBy: [reader('u1')] }]) await both('形の違うお知らせ ' + Object.keys(over), d => d.create('h_notices/9', { ...notice('ua'), ...over }), [], ['ua']);
 await both('お知らせの本文変更', d => d.update('h_notices/n1', { body: 'x' }), [], ['ub', 'u1']);
 for (const u of ['ua', 'u1']) await both('お知らせの削除', trashBy('h_notices/n1', u), [u], []);
 await both('お知らせの削除', trashBy('h_notices/n1', 'ub'), [], ['ub']);
@@ -84,6 +92,7 @@ await both('お知らせの復元', restore('h_notices/n1'), ['u1'], ['ua', 'ub'
 
 // ホーム日誌
 await both('ホーム日誌の作成', d => d.create('homediary/5002', { id: 5002, content: 'x' }), ALL, OUT);
+await both('番号の違うホーム日誌', d => d.create('homediary/5002', { id: 5001, content: 'x' }), [], ['ua']);
 await both('ホーム日誌の変更', d => d.update('homediary/5001', { content: 'x' }), ['ua', 'ue'], OUT);
 await both('ホーム日誌の上書き保存', d => d.set('homediary/5001', { ...seed.homediary[5001], content: 'x' }), ['ub'], []);
 for (const u of MGR) await both('ホーム日誌の削除', trashBy('homediary/5001', u), [u], []);

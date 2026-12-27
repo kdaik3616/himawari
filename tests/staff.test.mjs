@@ -9,7 +9,7 @@ const el = v => ({ value: v ?? '', innerHTML: '', textContent: '', style: {}, cl
 async function setup(uid = 'u1'){
   const srv = await startPreview(), els = {}, toasts = [], calls = [];
   const users = srv.list('h_users');
-  const app = loadFunctions(['addUser', 'deleteUser', 'resetPin', 'unlockUser', 'changeRoleInline', 'renderUsersTable', 'refreshLimitStatus', 'closeTempPin', 'exportJSON', 'importJSON', 'markNoticeRead', 'saveHomeDiaryEntry', 'markCommentRead'], {
+  const app = loadFunctions(['addUser', 'deleteUser', 'resetPin', 'unlockUser', 'changeRoleInline', 'renderUsersTable', 'refreshLimitStatus', 'closeTempPin', 'exportJSON', 'importJSON', 'markNoticeRead', 'saveHomeDiaryEntry', 'saveDraftHomeDiary', 'saveUserName', 'markCommentRead'], {
     fetch: async (u, o) => { const p = String(u).replace(/^https:\/\/[^/]+/, ''); if (p.startsWith('/api')) calls.push(JSON.parse(o.body)); return app.ctx.block?.(p, o) || fetch(srv.base + p, o); }, block: null,
     getFbAuthToken: async () => 'id-' + uid, users, currentUser: users.find(u => u.id === uid), entries: [], notices: [], dayoff: [], homeDiaryEntries: [], loginOrder: null, currentView: 'users', localStorage: memoryStorage(), console: { warn: noop, error: noop, log: noop },
     document: { getElementById: id => els[id] ??= el(), querySelector: () => null, querySelectorAll: () => [], createElement: () => el() }, URL: { createObjectURL: b => { app.ctx.blob = b; return ''; } },
@@ -72,5 +72,13 @@ await with1('コメントの既読は、自分の分だけを書く', async ({ s
 await with1('ホーム日誌の保存に失敗したら、完了と出さず入力を残す', async ({ app, toasts }) => {
   app.ctx.block = p => p.includes(':commit') ? new Response('{}', { status: 503 }) : null; await app.saveHomeDiaryEntry(); assert.match(toasts.at(-1), /⚠️/); eq(app.ctx.cleared, undefined);
   app.ctx.block = null; await app.saveHomeDiaryEntry(); assert.match(toasts.at(-1), /確定保存しました/); eq(app.ctx.cleared, true);
+});
+await with1('ホーム日誌の下書きの保存に失敗したら、手元の一覧も変えない', async ({ app, toasts }) => {
+  app.ctx.homeDiaryEntries = [{ id: 77, date: '2026-12-01', snackMenu: '前の内容' }]; app.ctx._buildHdEntry = () => ({ id: 77, date: '2026-12-01', snackMenu: '新しい内容' });
+  app.ctx.block = p => p.includes(':commit') ? new Response('{}', { status: 503 }) : null; await app.saveDraftHomeDiary(); assert.match(toasts.at(-1), /⚠️/); eq(app.ctx.homeDiaryEntries[0].snackMenu, '前の内容');
+  app.ctx.block = null; await app.saveDraftHomeDiary(); eq(app.ctx.homeDiaryEntries[0].snackMenu, '新しい内容');
+});
+await with1('名前に画面を壊す記号は使えない', async ({ app, els, toasts }) => {
+  els['dni-ua'] = el('先生<b>'); await app.saveUserName('ua'); assert.match(toasts.at(-1), /記号/); eq(app.ctx.users.find(u => u.id === 'ua').name, '先生A');
 });
 finish();

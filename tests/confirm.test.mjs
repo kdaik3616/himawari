@@ -15,6 +15,7 @@ async function setup(names, { entry = {}, sync = {}, globals = {} } = {}){
   const toasts = [];
   const app = loadFunctions(names, {
     fetch: (u, o) => fetch(String(u).replace(/^https:\/\/[^/]+/, srv.base), o),
+    pullMeta: { since: { entries: T }, counted: {}, scope: '' }, // 受信済みの端末
     getFbAuthToken: async () => 'test', localStorage: memoryStorage(), console: quiet, currentUser: principal,
     localSyncMeta: { entries: 100, notices: 0, homediary: 0, users: 0, loginOrder: 0, dayoff: 0 },
     showToast: m => toasts.push(m), ...globals });

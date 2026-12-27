@@ -10,7 +10,7 @@ const E = (id, staffId, more) => ({ id, staffId, staff: U.find(u => u.id === sta
 const seed = (entries = [E(1, 'ua'), E(2, 'ub'), E(3, 'ua')]) => ({ h_users: U, h_entries: entries, h_notices: [], homediary: [], h_dayoff: [], h_config: [{ id: '_sync', entries: 1, notices: 1, users: 1, homediary: 1, loginOrder: 1, dayoff: 1 }] });
 function device(srv, uid, { idb = new Map(), store = memoryStorage() } = {}){
   const reqs = [];
-  const app = loadFunctions(['pollData', 'touchSync', 'saveLocal', 'openVault', 'loadVault', 'closeVault', 'flushVault', 'fsUpdateFields', 'fsSoftDelete', 'ownsEntry', 'canViewEntry', 'canDeleteEntry', 'fsUpdateLatest', 'resetData'], {
+  const app = loadFunctions(['pollData', 'touchSync', 'saveLocal', 'openVault', 'loadVault', 'closeVault', 'flushVault', 'fsUpdateFields', 'fsSoftDelete', 'ownsEntry', 'canViewEntry', 'canDeleteEntry', 'fsUpdateLatest', 'resetData', 'postNotice', 'saveEntry'], {
     fetch: async (u, o) => { const path = String(u).replace(/^https:\/\/[^/]+/, ''); const b = o?.body ? JSON.parse(o.body) : {}; const r = app.ctx.block?.(path, b) || await fetch(srv.base + path, o);
       const q = b.structuredQuery; if (q) reqs.push({ coll: q.from[0].collectionId, text: JSON.stringify(q), rows: (await r.clone().json().catch(() => [])).filter?.(x => x.document).length }); return r; },
     getFbAuthToken: async () => 'id-' + uid, block: null, pullMeta: { since: {}, counted: {}, scope: '' }, _lastWrite: 0, localStorage: store, console: quiet, document: { getElementById: () => null, querySelectorAll: () => [] },
@@ -95,6 +95,20 @@ await with1('保存に失敗しても、画面は動く', async srv => {
   const d = device(srv, 'ua'); d.app.ctx.idbSet = async () => { throw new Error('容量不足'); };
   await d.app.openVault('ua', KEY); await d.app.pollData(); await d.app.flushVault(); eq(d.ids(), [1, 3]);
 });
+
+await with1('自分が投稿したお知らせが、すぐ自分の一覧に出る', async srv => {
+  const d = device(srv, 'ua'), v = { value: '件名' }; await d.app.pollData(); Object.assign(d.app.ctx, { document: { getElementById: () => v, querySelectorAll: () => [] }, noticeSelectedRanges: new Set(['all']), _noticeFiles: [], renderNoticeFilePreview: noop, toggleNoticeForm: noop, showToast: noop, knownNoticeIds: new Set(), showNoticeAlert: () => assert.fail('自分の投稿を新着と知らせない') });
+  await d.app.postNotice(); eq(d.app.ctx.notices.map(n => n.title), ['件名']); await d.app.pollData(); eq(d.app.ctx.notices.length, 1);
+});
+{
+  const form = d => { const els = {}, v = { 'input-date': '2026-12-02', 'input-activity': '続き' }, toasts = []; Object.assign(d.app.ctx, { document: { getElementById: id => els[id] ??= { value: v[id] || '', style: {}, classList: { add: noop, remove: noop }, querySelector: () => null }, querySelectorAll: () => [] }, showToast: m => toasts.push(m) }); return { els, toasts }; };
+  await with1('日誌をまだ受け取れていない時は、二重に作らず、文章を残す', async srv => {
+    const d = device(srv, 'ua'), { els, toasts } = form(d); d.app.ctx.block = (p, b) => b.structuredQuery?.from[0].collectionId === 'h_entries' ? new Response('{}', { status: 503 }) : null;
+    await d.app.pollData(); assert.match(toasts.at(-1), /日誌を読み込めません/); const n = toasts.length; await d.app.pollData(); eq(toasts.length, n);
+    await d.app.saveEntry(); assert.match(toasts.at(-1), /⚠️/); eq([d.app.ctx.document.getElementById('input-activity').value, srv.list('h_entries').length], ['続き', 3]);
+    d.app.ctx.block = null; await d.app.saveEntry(); assert.match(toasts.at(-1), /提出しました/); eq([srv.list('h_entries').length, srv.get('h_entries', 1).activity], [3, '続き']);
+  });
+}
 
 // 持ち主
 await with1('名前を変えても過去の日誌が残り、同じ名前の別人は触れない', async srv => {

@@ -64,6 +64,14 @@ await test('上限に達しても、使ったことのある端末は入れる',
   eq((await login('ua', '4826', { device })).status, 200);
   eq((await login('u1', '7391', { device })).status, 429); // 別の人には、初めての端末として数える
 });
+await test('一度使った端末でも、同じ人への間違いは1日30回まで。別の端末と別の人は止まらない', async () => {
+  await reset(); const { device } = await session('ua');
+  for (let i = 0; i < 30; i++) { eq(await login('ua', '0001', { device }), WRONG); if (i % 5 === 4) for (const d of (await admin.list('h_limits')).body) if (d.kind === 'quick') await admin.remove('h_limits/' + d.key); }
+  const r = await login('ua', '4826', { device }); eq(r.status, 429); assert.ok(r.body.retryAt - Date.now() > 0);
+  const boss = await session('u1'); eq((await callApi('limitStatus', {}, { token: boss.idToken })).body.lockedUserIds, ['ua']);
+  eq([(await login('ua', '4826', { ip: ip(9) })).status, (await login('ub', '3947', { ip: ip(9) })).status], [200, 200]);
+  await callApi('unlock', { userId: 'ua' }, { token: boss.idToken }); eq((await login('ua', '4826', { device })).status, 200);
+});
 await test('成功しても1日の失敗回数は減らない', async () => {
   await reset(); for (let i = 0; i < 9; i++) await login('ua', '0001', { ip: ip(i) });
   await session('ua', '4826', { ip: ip(60) }); await login('ua', '0001', { ip: ip(61) });

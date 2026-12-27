@@ -61,5 +61,19 @@ await test('番号の欄は、全員の控えがある時だけ消す', async ()
 await test('番号が正しくない職員は、止まらずに知らせる', async () => {
   const s = oldSeed(); s.h_users.ua.pin = '12'; delete s.h_users.ub.pin; await resetDb(s); eq((await run({ apply: true })).missingPin.sort(), ['先生A', '先生B']);
 });
+await test('同姓同名の日誌は、指定した人に渡せる。渡す先がいなければ何も書かない', async () => {
+  const s = oldSeed(); s.h_entries[1007] = { id: 1007, staff: '同姓同名', date: '2025-05-04', isDraft: true }; await resetDb(s);
+  const r = await run(); eq(r.entries.unknownDrafts, 1); eq(r.entries.unknownList.map(e => e.id).sort(), ['1004', '1005', '1006', '1007']);
+  await assert.rejects(run({ apply: true, owners: { 1006: 'いない人' } }), /いない人/); eq((await admin.list('h_secrets')).body.length, 0);
+  await run({ apply: true, owners: { 1006: 'tw1', 同姓同名: 'tw2' } }); const get = async id => (await admin.get('h_entries/' + id)).body; eq([(await get(1006)).staffId, (await get(1007)).staffId, (await get(1001)).staffId], ['tw1', 'tw2', 'ua']);
+});
+await test('切り替え直後に広げる期限を、日付で決められる', async () => {
+  await resetDb(oldSeed()); await run({ apply: true }); await run({ apply: true, wideUntil: '2027-01-09' }); eq((await admin.get('h_config/_limits')).body.wideUntil, Date.parse('2027-01-10T00:00:00+09:00'));
+  await assert.rejects(run({ wideUntil: '1月9日' }), /日付/);
+});
+await test('番号の欄を消したら、端末に職員情報を取り直させる', async () => {
+  await resetDb(oldSeed()); await run({ apply: true }); const at = (await admin.get('h_config/_sync')).body; await run({ apply: true, dropPins: true }); const now = (await admin.get('h_config/_sync')).body;
+  assert.ok(now.users > at.users); eq(now.entries, at.entries);
+});
 await test('本番の名前は、確認の言葉なしでは動かない', async () => { await assert.rejects(migrate({ project: 'himawari-nisshi', pepper: 'x', apply: true }), /confirm/); });
 finish();

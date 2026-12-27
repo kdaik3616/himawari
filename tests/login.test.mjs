@@ -1,7 +1,7 @@
 // ログインと通行証（実物の index.html の関数を、偽のサーバーで試す）
 import assert from 'assert';
 import { startPreview } from './preview-server.mjs';
-import { loadFunctions, makeRunner, memoryStorage } from './helpers/app.mjs';
+import { loadFunctions, makeRunner, memoryStorage, readApp } from './helpers/app.mjs';
 const { test, finish } = makeRunner();
 const eq = assert.deepEqual, noop = () => {};
 
@@ -95,4 +95,5 @@ await test('通信できない時も、前回の一覧でログイン画面を�
   const s = await setup({ store: memoryStorage({ ls_staffList: JSON.stringify({ users: [{ id: 'ua', name: '先生A', role: 'senior' }], order: ['ua'] }) }) });
   s.app.ctx.offline = true; await s.app.init(); await s.srv.close(); eq(s.app.ctx.users.map(u => u.id), ['ua']);
 });
+await test('ログアウトすると、出したままの仮の番号も消える', () => assert.match(readApp().script.match(/^function logout\([\s\S]*?\n}\n/m)[0], /closeTempPin\(\)/));
 finish();

@@ -18,7 +18,7 @@ const fail = (http, code, extra) => Object.assign(new Error(code), { http, code,
 const bad = (code = 'bad-request') => fail(400, code);
 const isId = v => typeof v === 'string' && v.length > 0 && v.length <= 100 && !v.includes('/') && v !== '.' && v !== '..' && !/^__.*__$/.test(v);
 const isDevice = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
-const isName = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 50;
+const isName = v => typeof v === 'string' && v.trim().length > 0 && v.length <= 50 && !/[<>"'`\\]/.test(v); // 画面に埋め込むため
 const user = id => db.doc('h_users/' + id), secret = id => db.doc('h_secrets/' + id);
 
 async function caller(token){
