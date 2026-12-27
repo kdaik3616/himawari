@@ -2685,7 +2685,7 @@ function renderBottomNav(){
   if(!inner)return;
   const tabs=isAdmin(currentUser)
     ?[{id:'entries',icon:'📋',label:'記録'},{id:'status',icon:'📅',label:'記入状況'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'files',icon:'📁',label:'年度別'},{id:'users',icon:'👥',label:'管理'},{id:'settings',icon:'⚙️',label:'設定'}]
-    :[{id:'input',icon:'✏️',label:'入力'},{id:'entries',icon:'📋',label:'記録'},{id:'status',icon:'📅',label:'記入状況'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'settings',icon:'⚙️',label:'設定'}];
+    :[{id:'input',icon:'✏️',label:'入力'},{id:'entries',icon:'📋',label:'記録'},{id:'status',icon:'📅',label:'記入状況'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'settings',icon:'⚙️',label:'設定'}].filter(t=>t.id!=='status'||showsStatus(currentUser));
   inner.classList.toggle('many',tabs.length>6);
   inner.innerHTML=tabs.map(t=>`
     <button class="bnav-btn" id="bnav-${t.id}" onclick="bnavTap('${t.id}')">
@@ -3687,6 +3687,7 @@ function renderUsersTable(){
         </div>
         <div class="drag-item-actions">
           <button class="btn-sm ${u.homeroom?'btn-primary':'btn-secondary'}" onclick="toggleHomeroom('${u.id}')">${u.homeroom?'担任中':'担任'}</button>
+          <button class="btn-sm ${writesDiary(u)?'btn-primary':'btn-secondary'}" onclick="toggleWritesDiary('${u.id}')" title="記入状況の対象にするか">${writesDiary(u)?'日誌あり':'日誌なし'}</button>
           <button class="btn-secondary btn-sm" onclick="resetPin('${u.id}')">PIN</button>
           ${!isSelf?`<button class="btn-danger btn-sm" onclick="deleteUser('${u.id}')">削除</button>`:''}
         </div>
@@ -3694,8 +3695,26 @@ function renderUsersTable(){
     });
     html+=`</div></div>`;
   });
-  wrap.innerHTML=`<div style="min-width:520px;">${html}</div>`;
+  wrap.innerHTML=`<div style="min-width:620px;">${html}</div>`;
   initDragAndDrop();
+}
+
+async function toggleWritesDiary(uid){
+  const u=users.find(x=>x.id===uid);
+  if(!u||!isAdmin(currentUser)) return;
+  const before=u.writesDiary, next=!writesDiary(u);
+  u.writesDiary=next;
+  renderUsersTable();
+  try{
+    await fsUpdateField(COLL_USERS,uid,'writesDiary',next);
+    saveLocal();
+    touchSync('users');
+    showToast(`✅ ${u.name} を「日誌${next?'あり':'なし'}」にしました`);
+  }catch(e){
+    if(before===undefined) delete u.writesDiary; else u.writesDiary=before;
+    renderUsersTable();
+    showToast('⚠️ 保存できませんでした。もう一度お試しください');
+  }
 }
 
 async function toggleHomeroom(uid){
@@ -4184,6 +4203,8 @@ function updatePcAdminNav(){
   if(usersBtn) usersBtn.style.display=isAdmin(currentUser)?'block':'none';
   const inputBtn=document.getElementById('pcnav-input');
   if(inputBtn) inputBtn.style.display='block';
+  const statusBtn=document.getElementById('pcnav-status');
+  if(statusBtn) statusBtn.style.display=showsStatus(currentUser)?'block':'none';
 }
 
 // ==================================================
@@ -4240,10 +4261,16 @@ function dayStatus(date,user,index,offList,today){
   if(rec) return rec;
   const off=offInfo(date,user.id,offList);
   if(off) return {kind:'off',off};
-  return {kind:s&&date>=s.start&&date<today?'missing':''};
+  return {kind:s&&writesDiary(user)&&date>=s.start&&date<today?'missing':''};
 }
+// 日誌を書く人か。個別の設定がなければ、アルバイトと「管理」グループは書かない扱い
+function writesDiary(u){
+  if(typeof u.writesDiary==='boolean') return u.writesDiary;
+  return !isAdmin(u)&&u.role!=='part_time'&&getUserGrade(u)!=='mgmt';
+}
+function showsStatus(u){ return isAdmin(u)||writesDiary(u); }
 function statusTargets(userList,homeroomOnly){
-  return userList.filter(u=>!isAdmin(u)&&(!homeroomOnly||u.homeroom));
+  return userList.filter(u=>writesDiary(u)&&(!homeroomOnly||u.homeroom));
 }
 function monthDates(month){
   const [y,m]=month.split('-').map(Number);
@@ -4290,7 +4317,7 @@ function statusCalendarHtml(user,month,readOnly){
   }).join('');
   const lead=new Date(month+'-01').getUTCDay();
   return `<div class="st-card">
-    ${readOnly?`<div class="st-who"><button class="btn-secondary btn-sm" data-act="back">◀ 一覧へ戻る</button><strong>${esc(user.name)}</strong></div>`:''}
+    ${isAdmin(currentUser)?`<div class="st-who"><button class="btn-secondary btn-sm" data-act="back">◀ 一覧へ戻る</button><strong>${esc(user.name)}</strong></div>`:''}
     ${statusMonthNav(month)}
     ${index.has(user.name)
       ?`<div class="st-sum"><div class="st-missing">未記入<strong>${count('missing')}</strong>日</div><div class="st-draft">下書き<strong>${count('draft')}</strong>日</div></div>`
@@ -4381,7 +4408,7 @@ function renderStatusView(){
   const month=statusMonth||localDateStr().slice(0,7);
   const user=isAdmin(currentUser)?users.find(u=>u.id===statusUserId):currentUser;
   const left=box.querySelector('.st-wrap')?.scrollLeft||0;
-  box.innerHTML=user?statusCalendarHtml(user,month,isAdmin(currentUser)):statusTableHtml(month,statusHomeroomOnly);
+  box.innerHTML=user?statusCalendarHtml(user,month,user.id!==currentUser.id):statusTableHtml(month,statusHomeroomOnly);
   const wrap=box.querySelector('.st-wrap');
   if(wrap) wrap.scrollLeft=left;
 }
@@ -4503,6 +4530,7 @@ async function pollData(){
     if(needEntries)   localStorage.removeItem('cache_h_entries');
     if(needNotices)   localStorage.removeItem('cache_h_notices');
     if(needHomediary) localStorage.removeItem('cache_homediary');
+    if(needUsers)     localStorage.removeItem('cache_h_users');
 
     const [nu,ne,nn,nh,orderDoc,nd] = await Promise.all([
       needUsers     ? fetchUsers()     : Promise.resolve(null),
@@ -4631,7 +4659,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261227-001'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261227-002'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
