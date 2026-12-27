@@ -22,6 +22,8 @@ await test('使われていない最上位の宣言がない', () => {
 await test('使っていない html2pdf を読み込まない', () => assert.ok(!html.includes('html2pdf')));
 await test('廃止した年度パネルが残っていない', () => assert.ok(!/year-panel|YearPanel|yp-close/.test(html)));
 
+await test('記録一覧の表示はカード1種類だけ', () =>
+  assert.deepEqual(html.match(/viewMode|view-mode|entry-table|multiday|tbl-select-all|cell-truncate/g), null));
 await test('画面の版とキャッシュの版が同じ（開いたままの端末に更新案内を出すため）', () => {
   const sw = readFileSync(new URL('../service-worker.js', import.meta.url), 'utf8');
   assert.equal('himawari-' + script.match(/APP_VERSION = '([^']+)'/)[1], sw.match(/CACHE_NAME = '([^']+)'/)[1]);

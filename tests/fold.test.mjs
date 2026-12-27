@@ -8,8 +8,8 @@ const make = (over = {}) => {
   const els = {};
   const el = id => els[id] ??= { value: '', cls: new Set(), attrs: {}, classList: { toggle(c, on){ on ? els[id].cls.add(c) : els[id].cls.delete(c); } },
     querySelector: () => ({ setAttribute: (k, v) => { els[id].attrs[k] = v; } }) };
-  const app = loadFunctions(['renderEntryCard', 'renderEntriesTable', 'toggleEntry', 'openEntryFor', 'markCommentRead', 'closeAllEntries'], {
-    document: { getElementById: id => /^(card|row)-/.test(id) || els[id] ? el(id) : null, querySelectorAll: () => [] },
+  const app = loadFunctions(['renderEntryCard', 'toggleEntry', 'openEntryFor', 'markCommentRead', 'closeAllEntries'], {
+    document: { getElementById: id => /^card-/.test(id) || els[id] ? el(id) : null, querySelectorAll: () => [] },
     users: [], currentUser: { id: 'u1', name: '園長', role: 'principal' },
     entries: [{ id: 1, staff: '先生A', date: '2026-11-05', weather: '晴', fiscalYear: 2026, activity: '<b>どんぐり拾い</b>', reflection: '最後の一文', comments: [{ userName: '園長', role: 'principal', text: 'よい', createdAt: '2026-11-05T09:00:00Z' }] },
       { id: 2, staff: '先生B', date: '2026-11-05', weather: '晴', fiscalYear: 2026 }],
@@ -48,13 +48,6 @@ await test('新着コメントを押すと、コメントが見えるように�
   const { app, folded } = make();
   await app.markCommentRead(1);
   assert.ok(!folded(0));
-});
-await test('テーブル表示でも1行ずつ全文を開ける', () => {
-  const { app } = make();
-  const row = () => app.renderEntriesTable(app.ctx.entries).match(/<tr class="([^"]*)" id="row-1"/)[1];
-  assert.ok(!/expanded/.test(row()));
-  app.toggleEntry(1);
-  assert.match(row(), /expanded/);
 });
 await test('ログアウトすると、次の人にはたたんだ状態で出る', () => {
   const { app, folded } = make();

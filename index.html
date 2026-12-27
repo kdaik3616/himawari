@@ -398,7 +398,6 @@ select{
 
 .confirm-pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--orange-light);color:#A85A0C;border:1px solid #F0C090;}
 .confirm-pill.done{background:var(--green-light);color:var(--green-dark);border-color:#A8D5AA;}
-.confirm-pills{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-bottom:6px;}
 
 /* ====== 記入状況 ====== */
 .st-card{max-width:520px;margin:0 auto;background:var(--white);border:1px solid rgba(234,217,176,0.6);border-radius:16px;box-shadow:var(--shadow);padding:16px;}
@@ -656,8 +655,7 @@ button.st-day{cursor:pointer;}
   }
   body.print-active #print-area img{width:100%!important;display:block!important;max-width:297mm!important;}
   .app-header,.sidebar,.topbar,.year-tab-bar,#year-tabs-pc,.filter-bar,#select-all-row{display:none!important;}
-  .entry-actions,.echeck,.td-actions{display:none!important;}
-  .entry-table th:first-child,.entry-table td:first-child{display:none!important;}
+  .entry-actions,.echeck{display:none!important;}
   .app-shell{overflow:visible!important;}
   .main-area{overflow:visible!important;}
   .content{overflow:visible!important;max-height:none!important;}
@@ -1144,92 +1142,6 @@ button.st-day{cursor:pointer;}
   .content{padding:24px 32px;}
   .topbar{padding:14px 32px;}
 
-  /* ビュー切り替えボタン */
-  .view-mode-btns{display:flex;gap:6px;}
-  .view-mode-btn{
-    padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;
-    border:1.5px solid var(--border);background:var(--white);color:var(--warm-gray);
-    cursor:pointer;font-family:'M PLUS Rounded 1c',sans-serif;transition:all 0.2s;
-  }
-  .view-mode-btn.active{background:var(--green-dark);color:#fff;border-color:var(--green-dark);}
-  .view-mode-btn:hover:not(.active){background:var(--green-light);border-color:var(--green);}
-
-  /* ===== テーブルビュー ===== */
-  .entry-table-wrap{overflow-x:auto;border-radius:14px;box-shadow:var(--shadow);}
-  .entry-table{
-    width:100%;border-collapse:collapse;font-size:13px;
-    background:var(--white);
-  }
-  .entry-table thead tr{
-    background:linear-gradient(90deg,var(--green-dark),var(--sidebar-active));
-    color:#fff;
-  }
-  .entry-table th{
-    padding:12px 14px;font-weight:600;font-size:12px;
-    letter-spacing:0.04em;white-space:nowrap;text-align:left;
-  }
-  .entry-table td{
-    padding:10px 14px;border-bottom:1px solid var(--border);
-    vertical-align:top;font-size:13px;line-height:1.5;
-  }
-  .entry-table tr:last-child td{border-bottom:none;}
-  .entry-table tr:hover td{background:var(--sun-light);}
-  .entry-table tr.confirmed td{border-left:3px solid var(--green);}
-  .entry-table tr.unconfirmed td{border-left:3px solid var(--orange);}
-  .entry-table .cell-truncate{
-    max-width:200px;overflow:hidden;
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-  }
-  .entry-table tr.expanded .cell-truncate{display:block;white-space:pre-wrap;}
-  .entry-table .entry-toggle{width:auto;min-height:32px;padding:4px 0;background:none;}
-  .entry-table .td-date{min-width:110px;font-weight:700;color:var(--green-dark);}
-  .entry-table .td-staff{min-width:80px;}
-  .entry-table .td-actions{min-width:100px;white-space:nowrap;}
-
-  /* ===== 複数日横並びビュー ===== */
-  .multiday-wrap{overflow-x:auto;}
-  .multiday-grid{
-    display:flex;gap:0;min-width:max-content;
-    border-radius:14px;overflow:hidden;box-shadow:var(--shadow);
-  }
-  .multiday-labels{
-    width:130px;flex-shrink:0;
-    background:linear-gradient(180deg,var(--green-dark),var(--sidebar-active));
-    color:#fff;
-  }
-  .multiday-label-cell{
-    padding:10px 12px;font-size:11px;font-weight:600;letter-spacing:0.04em;
-    border-bottom:1px solid rgba(255,255,255,0.1);
-    min-height:54px;display:flex;align-items:center;
-  }
-  .multiday-label-cell.header{
-    min-height:52px;background:rgba(0,0,0,0.2);
-    font-size:12px;justify-content:center;
-  }
-  .multiday-day{
-    flex:1;min-width:200px;max-width:260px;
-    background:var(--white);border-right:1px solid var(--border);
-  }
-  .multiday-day:last-child{border-right:none;}
-  .multiday-day-header{
-    padding:10px 12px;
-    background:linear-gradient(135deg,var(--sun-light),var(--cream));
-    border-bottom:2px solid var(--sun);text-align:center;
-  }
-  .multiday-day-date{font-size:13px;font-weight:700;color:var(--green-dark);}
-  .multiday-day-meta{font-size:11px;color:var(--warm-gray);margin-top:2px;}
-  .multiday-cell{
-    padding:8px 12px;border-bottom:1px solid var(--border);
-    font-size:12px;line-height:1.55;min-height:54px;
-    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
-    overflow:hidden;
-  }
-  .multiday-cell.empty{color:var(--border);font-style:italic;}
-  .multiday-confirm{
-    padding:6px 12px;border-bottom:1px solid var(--border);
-    font-size:11px;min-height:54px;display:flex;flex-direction:column;
-    gap:4px;align-items:flex-start;justify-content:center;
-  }
 }
   
 
@@ -2280,7 +2192,6 @@ let dayoff=[]; // 休園日 {id,type:'closed',from,to,label} ／ 個人のお休
 let currentUser=null; // logged-in user
 let cvFilter={year:null,staff:null};
 let loginOrder=null; // Firestoreから取得・キャッシュする並び順
-let viewMode='cards'; // ★追加: PC表示モード(cards/table/weekly)の初期値。未宣言だとReferenceErrorになる
 let currentView='entries'; // ★追加: 現在のビュー(showViewから書き込まれる)
 // 一覧の表示件数（設定画面で変更、localStorage 'ls_pageSize' に保存。'all'=全件）
 const DEFAULT_PAGE_SIZE=30;
@@ -2997,17 +2908,8 @@ function showView(v){
     if(isAdmin(currentUser)) populateStaffSearchSelect();
     populateYearSelect(); // ★追加: 年度selectのoptionを最新化
     renderYearTabs();
-    // PC view mode buttons
     const ta=document.getElementById('topbar-actions');
-    if(ta&&window.innerWidth>=769){
-      ta.innerHTML=`<div class="view-mode-btns">
-        <button class="view-mode-btn ${viewMode==='cards'?'active':''}" data-mode="cards" onclick="setViewMode('cards')">🃏 カード</button>
-        <button class="view-mode-btn ${viewMode==='table'?'active':''}" data-mode="table" onclick="setViewMode('table')">📊 テーブル</button>
-        <button class="view-mode-btn ${viewMode==='weekly'?'active':''}" data-mode="weekly" onclick="setViewMode('weekly')">📅 横並び</button>
-      </div>`;
-    } else if(ta){
-      ta.innerHTML=''; // モバイル時はクリア
-    }
+    if(ta) ta.innerHTML='';
     renderEntries();
   }
   if(v==='notices') renderNotices();
@@ -3253,7 +3155,7 @@ function clearFilters(){
 function renderEntries(){
   const filtered=getFiltered();
   // フィルタ・年度・表示モードが変わったら表示件数をリセット
-  const listKey=JSON.stringify([cvFilter,viewMode,
+  const listKey=JSON.stringify([cvFilter,
     ...['filter-year','filter-staff-search','filter-month','filter-date-from','filter-date-to','filter-confirm']
       .map(id=>document.getElementById(id)?.value||'')]);
   if(listKey!==_entriesListKey){ _entriesListKey=listKey; entriesShown=pageSize; }
@@ -3301,37 +3203,30 @@ function renderEntries(){
     }
     return;
   }
-  const isPC=window.innerWidth>=769;
   try{
     const shown=filtered.slice(0,entriesShown);
     const moreBtn=moreButtonHtml(filtered.length-shown.length,'showMoreEntries()');
-    if(isPC&&viewMode==='table'){
-      c.innerHTML=renderEntriesTable(shown)+moreBtn;
-    } else if(isPC&&viewMode==='weekly'){
-      c.innerHTML=renderEntriesWeekly(filtered);
-    } else {
-      // カード描画は1件ごとに try-catch して、1件のエラーで全体が止まらないようにする
-      c.innerHTML=shown.map(e=>{
-        try{ return renderEntryCard(e); }
-        catch(err){
-          console.error('renderEntryCard error for entry id='+e.id, err, e);
-          return `<div class="entry-card unconfirmed" style="background:#fff0f0;">
-            <div class="entry-card-header">
-              <div class="entry-meta">
-                <span class="entry-date">⚠️ 表示エラー</span>
-                <span class="badge badge-sage">${e.staff||'?'}</span>
-                <span class="badge badge-year">${e.fiscalYear||'?'}年度</span>
-                <span style="font-size:11px;">日付: ${e.date||'?'}</span>
-              </div>
+    // カード描画は1件ごとに try-catch して、1件のエラーで全体が止まらないようにする
+    c.innerHTML=shown.map(e=>{
+      try{ return renderEntryCard(e); }
+      catch(err){
+        console.error('renderEntryCard error for entry id='+e.id, err, e);
+        return `<div class="entry-card unconfirmed" style="background:#fff0f0;">
+          <div class="entry-card-header">
+            <div class="entry-meta">
+              <span class="entry-date">⚠️ 表示エラー</span>
+              <span class="badge badge-sage">${e.staff||'?'}</span>
+              <span class="badge badge-year">${e.fiscalYear||'?'}年度</span>
+              <span style="font-size:11px;">日付: ${e.date||'?'}</span>
             </div>
-            <div class="entry-body" style="padding:14px;font-size:12px;color:#a04040;">
-              この記録の表示中にエラーが発生しました（id: ${e.id}）。<br>
-              ブラウザの開発者ツール(F12)のコンソールでエラー内容を確認してください。
-            </div>
-          </div>`;
-        }
-      }).join('')+moreBtn;
-    }
+          </div>
+          <div class="entry-body" style="padding:14px;font-size:12px;color:#a04040;">
+            この記録の表示中にエラーが発生しました（id: ${e.id}）。<br>
+            ブラウザの開発者ツール(F12)のコンソールでエラー内容を確認してください。
+          </div>
+        </div>`;
+      }
+    }).join('')+moreBtn;
   }catch(err){
     console.error('renderEntries error:', err);
     c.innerHTML=`<div class="no-data" style="background:#fff0f0;border:2px solid var(--danger);">
@@ -3361,12 +3256,10 @@ function toggleEntry(id){
   const key=String(id), open=!openEntryIds.has(key);
   open?openEntryIds.add(key):openEntryIds.delete(key);
   // 書きかけのコメントを消さないよう、描き直さずに表示だけ切り替える
-  [['card-','folded',!open],['row-','expanded',open]].forEach(([prefix,cls,on])=>{
-    const el=document.getElementById(prefix+id);
-    if(!el) return;
-    el.classList.toggle(cls,on);
-    el.querySelector('.entry-toggle')?.setAttribute('aria-expanded',String(open));
-  });
+  const el=document.getElementById('card-'+id);
+  if(!el) return;
+  el.classList.toggle('folded',!open);
+  el.querySelector('.entry-toggle')?.setAttribute('aria-expanded',String(open));
 }
 function closeAllEntries(){ openEntryIds.clear(); }
 function entryToggleHtml(e){
@@ -3472,12 +3365,12 @@ function confirmPillsHtml(e){
     .map(r=>s[r]?`<span class="confirm-pill done">${ROLE_LABEL[r]} ✓ ${fmtDt(s[r].confirmedAt)}</span>`
                 :`<span class="confirm-pill">${ROLE_LABEL[r]} 未確認</span>`).join('');
 }
-function buildConfirmBtn(e,small=false){
+function buildConfirmBtn(e){
   const mine=(e.confirmations||[]).some(c=>c.userId===currentUser.id);
-  const role=ROLE_LABEL[currentUser.role], size=small?' btn-sm':'';
+  const role=ROLE_LABEL[currentUser.role];
   return mine
-    ?`<button class="btn-confirmed${size}" onclick="confirmEntry(${e.id})" title="タップで確認を取り消す">✓ ${role}確認済み</button>`
-    :`<button class="btn-confirm${size}" onclick="confirmEntry(${e.id})">✔ ${role}として確認</button>`;
+    ?`<button class="btn-confirmed" onclick="confirmEntry(${e.id})" title="タップで確認を取り消す">✓ ${role}確認済み</button>`
+    :`<button class="btn-confirm" onclick="confirmEntry(${e.id})">✔ ${role}として確認</button>`;
 }
 
 function buildConfirmSection(e){
@@ -3729,20 +3622,15 @@ async function deleteEntry(id){
 // CHECKBOX / SELECT
 // ==================================================
 function toggleSelectAll(){
-  const allCard=document.getElementById('select-all');
-  const allTbl=document.getElementById('tbl-select-all');
-  const checked=(allCard?.checked||allTbl?.checked)||false;
+  const checked=!!document.getElementById('select-all')?.checked;
   document.querySelectorAll('.echeck').forEach(c=>c.checked=checked);
   updateSelUI();
 }
 function updateSelUI(){
   const checks=document.querySelectorAll('.echeck');
   const checked=document.querySelectorAll('.echeck:checked');
-  // カード・テーブル両方の全選択チェックボックスを同期
-  ['select-all','tbl-select-all'].forEach(id=>{
-    const el=document.getElementById(id);
-    if(el) el.checked=checks.length>0&&checked.length===checks.length;
-  });
+  const all=document.getElementById('select-all');
+  if(all) all.checked=checks.length>0&&checked.length===checks.length;
   const cnt=document.getElementById('selected-count');
   if(cnt) cnt.textContent=checked.length>0?`${checked.length}件選択中`:'';
   const pb=document.getElementById('print-btn');
@@ -4297,95 +4185,6 @@ function updatePcAdminNav(){
   const inputBtn=document.getElementById('pcnav-input');
   if(inputBtn) inputBtn.style.display='block';
 }
-
-// ==================================================
-// PC VIEW MODE (cards / table / weekly)
-// ==================================================
-function setViewMode(mode){
-  viewMode=mode;
-  document.querySelectorAll('.view-mode-btn').forEach(b=>{
-    b.classList.toggle('active', b.dataset.mode===mode);
-  });
-  renderEntries();
-}
-
-function renderEntriesTable(filtered){
-  const isAdm=isAdmin(currentUser);
-  const rows=filtered.map(e=>{
-    const confirmed=confirmState(e,users).complete;
-    const wx=WX[e.weather]||'';
-    const d=new Date(e.date);
-    const days=['日','月','火','水','木','金','土'];
-    const open=openEntryIds.has(String(e.id));
-    return `<tr class="${confirmed?'confirmed':'unconfirmed'}${open?' expanded':''}" id="row-${e.id}">
-      <td style="text-align:center;"><input type="checkbox" class="echeck" data-id="${e.id}" onchange="updateSelUI()" style="width:auto;cursor:pointer;"></td>
-      <td class="td-date">${d.getMonth()+1}/${d.getDate()}<br><span style="font-size:11px;color:var(--warm-gray)">${days[d.getDay()]}</span>${e.isDraft?'<br>'+DRAFT_BADGE:''}<br><button class="entry-toggle" aria-expanded="${open}" onclick="toggleEntry(${e.id})"><span class="entry-toggle-label"></span></button></td>
-      <td class="td-staff"><span class="badge badge-sage">${e.staff}</span><br><span style="font-size:11px;color:var(--warm-gray)">${wx}${e.weather}</span></td>
-      <td><div class="cell-truncate">${esc(e.weeklyGoal)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.activity)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.support)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.reflection)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.episode)||'—'}</div></td>
-      <td class="td-actions">
-        ${e.isDraft ? DRAFT_BADGE : `<div class="confirm-pills">${confirmPillsHtml(e)}</div>${isAdm?buildConfirmBtn(e,true):''}`}
-        ${e.staff === currentUser.name ? `<br><button class="btn-secondary btn-sm" style="margin-top:4px;" onclick="editEntry(${e.id})">✏️ 編集</button>` : ''}
-        ${canDeleteEntry(currentUser,e)?`<br><button class="btn-danger btn-sm" style="margin-top:4px;" onclick="deleteEntry(${e.id})">削除</button>`:''}
-      </td>
-    </tr>`;
-  }).join('');
-
-  return `<div class="entry-table-wrap">
-    <table class="entry-table">
-      <thead><tr>
-        <th style="width:36px;"><input type="checkbox" id="tbl-select-all" onchange="toggleSelectAll()" style="width:auto;cursor:pointer;"></th>
-        <th>日付</th><th>職員・天気</th><th>週のねらい</th>
-        <th>活動内容</th><th>保育者援助・気づき</th>
-        <th>振り返り</th><th>エピソード</th><th>確認</th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-  </div>`;
-}
-
-function renderEntriesWeekly(filtered){
-  if(!filtered.length) return '';
-  const isAdm=isAdmin(currentUser);
-  // Show up to 7 most recent entries side by side
-  const days=filtered.slice(0,7);
-  const labels=[
-    '今日のねらい','活動内容',
-    '保育者の援助・配慮・気づき','主な活動・設定保育',
-    '欠席・早退・遅刻','保護者との連絡',
-    '振り返り','エピソード','確認状況'
-  ];
-  const fields=['dailyGoal','activity','support','mainActivity','absence','guardian','reflection','episode'];
-
-  const colsHtml=days.map(e=>{
-    const d=new Date(e.date);
-    const dow=['日','月','火','水','木','金','土'][d.getDay()];
-    const wx=WX[e.weather]||'';
-    return `<div class="multiday-day">
-      <div class="multiday-day-header">
-        <div class="multiday-day-date">${d.getMonth()+1}月${d.getDate()}日（${dow}）${e.isDraft?' '+DRAFT_BADGE:''}</div>
-        <div class="multiday-day-meta">${e.staff} ${wx}${e.weather}</div>
-      </div>
-      ${fields.map(f=>{const v=e[f];return `<div class="multiday-cell ${v?'':'empty'}">${v?esc(v):'—'}</div>`;}).join('')}
-      <div class="multiday-confirm">
-        ${e.isDraft?DRAFT_BADGE:`<div class="confirm-pills">${confirmPillsHtml(e)}</div>${isAdm?buildConfirmBtn(e,true):''}`}
-      </div>
-    </div>`;
-  }).join('');
-
-  const labelsHtml=`<div class="multiday-labels">
-    <div class="multiday-label-cell header">項目</div>
-    ${fields.map((f,i)=>`<div class="multiday-label-cell">${labels[i]}</div>`).join('')}
-    <div class="multiday-label-cell">確認状況</div>
-  </div>`;
-
-  return `<div class="multiday-wrap"><div class="multiday-grid">${labelsHtml}${colsHtml}</div></div>`;
-}
-
-
 
 // ==================================================
 // 記入状況の判定（画面には触れない）
