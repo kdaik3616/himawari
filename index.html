@@ -407,6 +407,10 @@ select{
   cursor:default;white-space:nowrap;
 }
 
+.confirm-pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--orange-light);color:#A85A0C;border:1px solid #F0C090;}
+.confirm-pill.done{background:var(--green-light);color:var(--green-dark);border-color:#A8D5AA;}
+.confirm-pills{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-bottom:6px;}
+
 /* ====== ENTRIES ====== */
 .entry-grid{display:flex;flex-direction:column;gap:16px;}
 .entry-card{
@@ -1752,8 +1756,10 @@ select{
             <div class="field-group"><label class="field-label">確認状況</label>
               <select id="filter-confirm" autocomplete="off" onchange="applyFilters()">
                 <option value="">全て</option>
-                <option value="confirmed">✓ 確認済みのみ</option>
-                <option value="unconfirmed">⚠ 未確認のみ</option>
+                <option value="no_principal">園長が未確認</option>
+                <option value="no_vice">副園長が未確認</option>
+                <option value="both">両方確認済み</option>
+                <option value="none">どちらも未確認</option>
               </select>
             </div>
             <button class="btn-primary btn-sm" onclick="applyFilters()">🔍 検索</button>
@@ -3208,13 +3214,9 @@ function getFiltered(){
   if(fdFrom) list=list.filter(e=>e.date && e.date>=fdFrom);
   if(fdTo)   list=list.filter(e=>e.date && e.date<=fdTo);
 
-  // 確認状況フィルタ: confirmed=確認済みのみ / unconfirmed=未確認のみ / 空=全て
+  // 確認状況フィルタ（園長・副園長を別々に判定）
   const fc=document.getElementById('filter-confirm')?.value;
-  if(fc==='confirmed'){
-    list=list.filter(e=>e.confirmations && e.confirmations.length>0);
-  } else if(fc==='unconfirmed'){
-    list=list.filter(e=>!e.confirmations || e.confirmations.length===0);
-  }
+  if(fc) list=list.filter(e=>matchesConfirmFilter(e,users,fc));
 
   return list;
 }
@@ -3278,8 +3280,7 @@ function renderEntries(){
       if(fyDom||cvFilter.year) conds.push(`年度=${fyDom||cvFilter.year}年度`);
       if(fssDom||cvFilter.staff) conds.push(`職員=${fssDom||cvFilter.staff}`);
       if(fmDom) conds.push(`月=${fmDom}`);
-      if(fcDom==='confirmed') conds.push('確認状況=確認済みのみ');
-      else if(fcDom==='unconfirmed') conds.push('確認状況=未確認のみ');
+      if(fcDom) conds.push('確認状況='+document.getElementById('filter-confirm').selectedOptions[0].text);
       const condText=conds.length?`<div style="font-size:12px;color:var(--warm-gray);margin-top:8px;">適用中のフィルタ：<strong>${conds.join(' / ')}</strong></div>`:'';
       // 全体には記録があるのに、フィルタで0件になっている → 自動的にフィルタリセット案内
       c.innerHTML=`<div class="no-data" style="background:#fff8e1;border:2px solid var(--sun);">
@@ -3357,7 +3358,7 @@ function showMoreEntries(){
 const DRAFT_BADGE='<span style="font-size:11px;padding:2px 8px;background:#fff3cd;border:1px solid #ffc107;border-radius:10px;color:#856404;">📝 下書き</span>';
 function renderEntryCard(e){
   const wx=WX[e.weather]||'';
-  const confirmed=e.confirmations&&e.confirmations.length>0;
+  const confirmed=confirmState(e,users).complete;
   // 下書きは確認・コメントの対象外
   const confirmHTML=e.isDraft?'':buildConfirmSection(e);
   const commentsHTML=e.isDraft?'':buildCommentsSection(e);
@@ -3392,7 +3393,7 @@ const adminActions = `
           <span class="badge badge-sage">${e.staff}${staffHB}</span>
           <span class="badge badge-year">${e.fiscalYear}年度</span>
           <span>${wx} ${e.weather}</span>
-          ${e.isDraft?'':confirmed?`<span class="badge badge-confirm">✓ 確認済み</span>`:`<span class="badge badge-pending">未確認</span>`}
+          ${e.isDraft?'':confirmPillsHtml(e)}
           ${e.staff===currentUser.name && (e.comments||[]).length>((e.commentReadBy||{})[currentUser.id]||0)?`<button class="badge" style="background:var(--confirm);color:white;border:none;cursor:pointer;" onclick="markCommentRead(${e.id})">💬 新着コメントを確認する</button>`:''}
         </div>
       </div>
@@ -3422,12 +3423,40 @@ const adminActions = `
 // ==================================================
 // CONFIRMATION
 // ==================================================
-function buildConfirmBtn(e){
-  const myConf=e.confirmations&&e.confirmations.find(c=>c.userId===currentUser.id);
-  if(myConf){
-    return `<button class="btn-confirmed" onclick="confirmEntry(${e.id})" title="タップで確認を取り消す">✓ ${ROLE_LABEL[currentUser.role]}確認済み</button>`;
+// 園長・副園長・顧問それぞれの確認を取り出す。完了は園長と副園長の両方（顧問は条件に含めない）
+function confirmState(entry,userList){
+  const confs=entry.confirmations||[];
+  const roleOf=c=>c.role||userList.find(u=>u.id===c.userId)?.role;
+  const find=role=>confs.find(c=>roleOf(c)===role)||null;
+  const s={principal:find('principal'),vice_principal:find('vice_principal'),advisor:find('advisor')};
+  s.complete=!!(s.principal&&s.vice_principal);
+  return s;
+}
+function matchesConfirmFilter(entry,userList,value){
+  if(!value) return true;
+  if(entry.isDraft) return false; // 下書きは確認の対象外
+  const s=confirmState(entry,userList);
+  switch(value){
+    case 'no_principal': return !s.principal;
+    case 'no_vice':      return !s.vice_principal;
+    case 'both':         return s.complete;
+    case 'none':         return !s.principal&&!s.vice_principal;
+    default:             return true;
   }
-  return `<button class="btn-confirm" onclick="confirmEntry(${e.id})">✔ 確認する</button>`;
+}
+function confirmPillsHtml(e){
+  const s=confirmState(e,users);
+  return ['principal','vice_principal','advisor']
+    .filter(r=>r!=='advisor'||s.advisor)
+    .map(r=>s[r]?`<span class="confirm-pill done">${ROLE_LABEL[r]} ✓ ${fmtDt(s[r].confirmedAt)}</span>`
+                :`<span class="confirm-pill">${ROLE_LABEL[r]} 未確認</span>`).join('');
+}
+function buildConfirmBtn(e,small=false){
+  const mine=(e.confirmations||[]).some(c=>c.userId===currentUser.id);
+  const role=ROLE_LABEL[currentUser.role], size=small?' btn-sm':'';
+  return mine
+    ?`<button class="btn-confirmed${size}" onclick="confirmEntry(${e.id})" title="タップで確認を取り消す">✓ ${role}確認済み</button>`
+    :`<button class="btn-confirm${size}" onclick="confirmEntry(${e.id})">✔ ${role}として確認</button>`;
 }
 
 function buildConfirmSection(e){
@@ -4291,7 +4320,7 @@ function setViewMode(mode){
 function renderEntriesTable(filtered){
   const isAdm=isAdmin(currentUser);
   const rows=filtered.map(e=>{
-    const confirmed=e.confirmations&&e.confirmations.length>0;
+    const confirmed=confirmState(e,users).complete;
     const wx=WX[e.weather]||'';
     const d=new Date(e.date);
     const days=['日','月','火','水','木','金','土'];
@@ -4305,9 +4334,7 @@ function renderEntriesTable(filtered){
       <td><div class="cell-truncate">${esc(e.reflection)||'—'}</div></td>
       <td><div class="cell-truncate">${esc(e.episode)||'—'}</div></td>
       <td class="td-actions">
-        ${e.isDraft ? DRAFT_BADGE : confirmed
-          ? `<span style="color:var(--green-dark);font-size:12px;font-weight:600;">✓ 確認済み</span>`
-          : (isAdm ? `<button class="btn-confirm btn-sm" onclick="confirmEntry(${e.id})">✔ 確認</button>` : '<span style="font-size:11px;color:var(--orange);">未確認</span>')}
+        ${e.isDraft ? DRAFT_BADGE : `<div class="confirm-pills">${confirmPillsHtml(e)}</div>${isAdm?buildConfirmBtn(e,true):''}`}
         ${e.staff === currentUser.name ? `<br><button class="btn-secondary btn-sm" style="margin-top:4px;" onclick="editEntry(${e.id})">✏️ 編集</button>` : ''}
         ${canDeleteEntry(currentUser,e)?`<br><button class="btn-danger btn-sm" style="margin-top:4px;" onclick="deleteEntry(${e.id})">削除</button>`:''}
       </td>
@@ -4340,61 +4367,10 @@ function renderEntriesWeekly(filtered){
   ];
   const fields=['dailyGoal','activity','support','mainActivity','absence','guardian','reflection','episode'];
 
-  const headerCells=days.map(e=>{
-    const d=new Date(e.date);
-    const dow=['日','月','火','水','木','金','土'][d.getDay()];
-    const wx=WX[e.weather]||'';
-    return `<div class="multiday-day" id="mday-${e.id}">
-      <div class="multiday-day-header">
-        <div class="multiday-day-date">${d.getMonth()+1}月${d.getDate()}日（${dow}）${e.isDraft?' '+DRAFT_BADGE:''}</div>
-        <div class="multiday-day-meta">${e.staff} ${wx}${e.weather}</div>
-      </div>`;
-  }).join('');
-
-  const dataCells=fields.map((f,i)=>{
-    const labelCell=`<div class="multiday-label-cell">${labels[i]}</div>`;
-    const valueCells=days.map(e=>{
-      const v=e[f];
-      return `<div class="multiday-cell ${v?'':'empty'}">${v?esc(v):'—'}</div>`;
-    }).join('');
-    return {labelCell, valueCells};
-  });
-
-  // Confirmations row
-  const confirmLabel=`<div class="multiday-label-cell">確認状況</div>`;
-  const confirmCells=days.map(e=>{
-    const confs=e.confirmations||[];
-    const confirmed=confs.length>0;
-    return `<div class="multiday-confirm">
-      ${e.isDraft?DRAFT_BADGE:confs.map(c=>`<span class="multiday-confirm-item">✓ ${c.userName}</span>`).join('')||'<span style="color:var(--border);font-size:11px;">未確認</span>'}
-      ${isAdm&&!confirmed&&!e.isDraft?`<button class="btn-confirm btn-sm" style="font-size:10px;padding:4px 8px;margin-top:4px;" onclick="confirmEntry(${e.id})">✔ 確認</button>`:''}
-    </div>`;
-  }).join('');
-
-  // Build columns
-  const dayColumns=days.map((e,di)=>{
-    const d=new Date(e.date);
-    const dow=['日','月','火','水','木','金','土'][d.getDay()];
-    const wx=WX[e.weather]||'';
-    return `<div class="multiday-day">
-      <div class="multiday-day-header">
-        <div class="multiday-day-date">${d.getMonth()+1}月${d.getDate()}日（${dow}）${e.isDraft?' '+DRAFT_BADGE:''}</div>
-        <div class="multiday-day-meta">${e.staff} ${wx}${e.weather}</div>
-      </div>
-      ${fields.map(f=>{
-        const v=e[f];
-        return `<div class="multiday-cell ${v?'':'empty'}">${v?esc(v):'—'}</div>`;
-      }).join('')}
-      ${confirmCells.split('</div>').filter((s,i)=>i<days.length).join('</div>')}
-    </div>`;
-  });
-
-  // Actually build it properly
   const colsHtml=days.map(e=>{
     const d=new Date(e.date);
     const dow=['日','月','火','水','木','金','土'][d.getDay()];
     const wx=WX[e.weather]||'';
-    const confs=e.confirmations||[];
     return `<div class="multiday-day">
       <div class="multiday-day-header">
         <div class="multiday-day-date">${d.getMonth()+1}月${d.getDate()}日（${dow}）${e.isDraft?' '+DRAFT_BADGE:''}</div>
@@ -4402,8 +4378,7 @@ function renderEntriesWeekly(filtered){
       </div>
       ${fields.map(f=>{const v=e[f];return `<div class="multiday-cell ${v?'':'empty'}">${v?esc(v):'—'}</div>`;}).join('')}
       <div class="multiday-confirm">
-        ${e.isDraft?DRAFT_BADGE:confs.map(c=>`<span class="multiday-confirm-item">✓ ${c.userName}</span>`).join('')||'<span style="color:var(--border);font-size:11px;">未確認</span>'}
-        ${isAdm&&!confs.length&&!e.isDraft?`<button class="btn-confirm btn-sm" style="font-size:10px;padding:4px 8px;margin-top:4px;" onclick="confirmEntry(${e.id})">✔ 確認</button>`:''}
+        ${e.isDraft?DRAFT_BADGE:`<div class="confirm-pills">${confirmPillsHtml(e)}</div>${isAdm?buildConfirmBtn(e,true):''}`}
       </div>
     </div>`;
   }).join('');
@@ -4420,7 +4395,78 @@ function renderEntriesWeekly(filtered){
 
 
 // ==================================================
-// POLLING（15秒ごとに自動同期）
+// 記入状況の判定（画面には触れない）
+// ==================================================
+// その年の祝日（日付→名称）。春分・秋分の計算式は1980〜2099年用
+function jpHolidays(year){
+  const h=new Map(), key=(m,d)=>`${year}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const dow=(m,d)=>new Date(Date.UTC(year,m-1,d)).getUTCDay();
+  const monday=(m,n)=>1+(8-dow(m,1))%7+(n-1)*7;
+  const equinox=base=>Math.floor(base+0.242194*(year-1980)-Math.floor((year-1980)/4));
+  [[1,1,'元日'],[1,monday(1,2),'成人の日'],[2,11,'建国記念の日'],[2,23,'天皇誕生日'],[3,equinox(20.8431),'春分の日'],
+   [4,29,'昭和の日'],[5,3,'憲法記念日'],[5,4,'みどりの日'],[5,5,'こどもの日'],[7,monday(7,3),'海の日'],[8,11,'山の日'],
+   [9,monday(9,3),'敬老の日'],[9,equinox(23.2488),'秋分の日'],[10,monday(10,2),'スポーツの日'],[11,3,'文化の日'],[11,23,'勤労感謝の日']
+  ].forEach(([m,d,name])=>h.set(key(m,d),name));
+  const next=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+  const base=[...h.keys()];
+  // 振替休日: 日曜の祝日の後、最初の祝日でない日
+  base.filter(d=>new Date(d).getUTCDay()===0).forEach(d=>{ let x=next(d,1); while(h.has(x)) x=next(x,1); h.set(x,'振替休日'); });
+  // 国民の休日: 前後を祝日に挟まれた平日
+  base.forEach(d=>{ const x=next(d,1); if(!h.has(x)&&base.includes(next(d,2))) h.set(x,'国民の休日'); });
+  return h;
+}
+const _holidayCache={};
+function holidayName(date){
+  const y=date.slice(0,4);
+  return (_holidayCache[y]??=jpHolidays(Number(y))).get(date)||'';
+}
+// お休みなら種類と名称、書くべき日なら null
+function offInfo(date,userId,offList){
+  const closed=offList.find(o=>o.type==='closed'&&o.from<=date&&date<=o.to);
+  if(closed) return {kind:'closed',label:closed.label||'休園日',id:closed.id};
+  const name=holidayName(date);
+  if(name) return {kind:'holiday',label:name};
+  const dow=new Date(date).getUTCDay();
+  if(dow===0||dow===6) return {kind:'weekend',label:dow?'土曜':'日曜'};
+  const leave=offList.find(o=>o.type==='leave'&&o.userId===userId&&o.date===date);
+  return leave?{kind:'leave',label:'お休み',id:leave.id}:null;
+}
+// 職員名 → {start: 最初の記録の日, days: 日付 → {kind,id}}
+function buildStatusIndex(list){
+  const index=new Map();
+  for(const e of list){
+    if(!e.staff||!e.date) continue;
+    let s=index.get(e.staff);
+    if(!s) index.set(e.staff,s={start:e.date,days:new Map()});
+    if(e.date<s.start) s.start=e.date;
+    if(s.days.get(e.date)?.kind!=='done') s.days.set(e.date,{kind:e.isDraft?'draft':'done',id:e.id});
+  }
+  return index;
+}
+function dayStatus(date,user,index,offList,today){
+  const s=index.get(user.name), rec=s?.days.get(date);
+  if(rec) return rec;
+  const off=offInfo(date,user.id,offList);
+  if(off) return {kind:'off',off};
+  return {kind:s&&date>=s.start&&date<today?'missing':''};
+}
+function statusTargets(userList,homeroomOnly){
+  return userList.filter(u=>!isAdmin(u)&&(!homeroomOnly||u.homeroom));
+}
+function monthDates(month){
+  const [y,m]=month.split('-').map(Number);
+  return Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>`${month}-${String(i+1).padStart(2,'0')}`);
+}
+// 対象者が誰も書いていない過去の平日（休園日の登録漏れかもしれない日）
+function closedCandidates(month,targets,index,offList,today){
+  return monthDates(month).filter(d=>{
+    const kinds=targets.map(u=>dayStatus(d,u,index,offList,today).kind);
+    return kinds.includes('missing')&&!kinds.includes('done')&&!kinds.includes('draft');
+  });
+}
+
+// ==================================================
+// POLLING（30秒ごとに自動同期）
 // ==================================================
 async function pollData(){
   try{
