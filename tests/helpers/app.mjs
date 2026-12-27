@@ -55,10 +55,13 @@ export function loadFunctions(names, globals = {}){
 }
 
 export function makeRunner(){
-  let passed = 0, failed = 0;
+  let passed = 0, failed = 0, seen = 0;
+  const [part, parts] = (process.env.PART || '1/1').split('/').map(Number); // 例: PART=2/3 で3組のうち2組目だけ
   return {
     async test(name, fn){
-      try { await fn(); passed++; console.log('✅', name); }
+      if (seen++ % parts !== part - 1) return;
+      const at = Date.now();
+      try { await fn(); passed++; const s = (Date.now() - at) / 1000; console.log('✅', name + (s > 3 ? `（${s.toFixed(1)}秒）` : '')); }
       catch (e) { failed++; console.error('❌', name + ':', e.message); }
     },
     finish(){

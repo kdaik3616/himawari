@@ -3,10 +3,11 @@ import fs from 'fs';
 import path from 'path';
 import { loadFunctions, ROOT } from '../helpers/app.mjs';
 
-export const PROJECT = 'demo-himawari';
+// 組ごとに別の練習用データベースを使うと、並行して実行できる（demo- で始まる名前は本番につながらない）
+export const PROJECT = process.env.TEST_PROJECT || 'demo-himawari';
+if (!PROJECT.startsWith('demo-')) throw new Error('練習用ではない project です: ' + PROJECT);
 const FS = 'http://127.0.0.1:8080';
 const AUTH = 'http://127.0.0.1:9099';
-const API = `http://127.0.0.1:5001/${PROJECT}/asia-northeast1/api`;
 const DOCS = `${FS}/v1/projects/${PROJECT}/databases/(default)/documents`;
 const NAME = p => `projects/${PROJECT}/databases/(default)/documents/${p}`;
 const { toFSFields, fromFSDoc } = loadFunctions(['toFSFields', 'fromFSDoc']);
@@ -59,14 +60,35 @@ export function client(token){
 export const admin = client('owner');
 export const asUser = uid => client(uid === null ? '' : fakeToken(uid));
 
-export async function callApi(action, data = {}, { token, ip = '203.0.113.1' } = {}){
+// サーバー機能の実物を、この中で1つだけ動かす（本番と同じく、1つのプロセスが同時に複数の依頼を受ける）
+let apiUrl = null;
+export function startApi(){
+  return apiUrl ??= (async () => {
+    Object.assign(process.env, { GCLOUD_PROJECT: PROJECT, FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', PIN_PEPPER: 'test-pepper' });
+    const { api } = await import('../../functions/index.js');
+    const { default: express } = await import('../../functions/node_modules/express/index.js');
+    const app = express().use(express.json({ limit: '32mb' })).use(api);
+    const server = await new Promise(r => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+    server.unref();
+    return 'http://127.0.0.1:' + server.address().port;
+  })();
+}
+export const DEPLOYED = `http://127.0.0.1:5001/${PROJECT}/asia-northeast1/api`; // エミュレーターが読み込んだ方
+
+export async function callApi(action, data = {}, { token, ip = '203.0.113.1', url } = {}){
   const headers = { 'Content-Type': 'application/json', 'X-Forwarded-For': ip };
   if (token) headers.Authorization = 'Bearer ' + token;
-  const r = await fetch(API, { method: 'POST', headers, body: JSON.stringify({ action, ...data }) });
+  const r = await fetch(url || await startApi(), { method: 'POST', headers, body: JSON.stringify({ action, ...data }) });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 }
 // サーバーが返した通行証を、データベースに使える通行証へ替える
+export const REAL_AUTH = PROJECT === 'demo-himawari';
 export async function exchange(token){
+  if (!REAL_AUTH) { // 通行証の発行所は project を分けられないため、組分けして実行する時は同じ内容の通行証を自分で作る
+    const { uid } = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+    await send(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts`, 'POST', 'owner', { localId: uid });
+    return { idToken: fakeToken(uid), refreshToken: '' };
+  }
   const r = await send(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=x`, 'POST', '', { token, returnSecureToken: true });
   if (r.status !== 200) throw new Error('通行証を交換できません: ' + JSON.stringify(r.body));
   return r.body;
