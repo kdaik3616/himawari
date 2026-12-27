@@ -20,7 +20,6 @@
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>保育日誌システム</title>
 <style>
@@ -129,7 +128,6 @@ body.ready{opacity:1;transition:opacity 100ms ease;}
   width:200px;max-width:85%;display:block;margin:0 auto 6px;
   mix-blend-mode:screen;filter:contrast(1.1) brightness(1.15);
 }
-.login-logo-icon{font-size:26px;display:block;line-height:1;margin-bottom:4px;}
 .login-logo-title{
   font-family:'M PLUS Rounded 1c',sans-serif;font-size:11px;
   font-weight:600;color:rgba(255,255,255,0.55);letter-spacing:0.14em;
@@ -204,9 +202,6 @@ body.ready{opacity:1;transition:opacity 100ms ease;}
 .role-sesame{background:#ffe8f0;color:#a0386a;border:1px solid #f0a8c0;}
 .role-free{background:#f0f0f0;color:#606060;border:1px solid #c0c0c0;}
 .homeroom-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:10px;font-size:9px;font-weight:700;background:var(--green-dark);color:white;margin-left:4px;vertical-align:middle;letter-spacing:0.05em;flex-shrink:0;}
-.sort-order-btn{width:28px;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--white);cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;color:var(--text);}
-.sort-order-btn:hover:not(:disabled){background:var(--sun-light);}
-.sort-order-btn:disabled{opacity:0.25;cursor:not-allowed;}
 /* ====== DRAG AND DROP / GRADE SECTIONS ====== */
 .grade-section{margin-bottom:14px;border-radius:10px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,0.08);}
 .grade-section-header{font-size:11px;font-weight:700;letter-spacing:0.08em;color:white;background:var(--green-dark);padding:8px 14px;}
@@ -289,17 +284,13 @@ html.pre-auth #app{display:flex!important;}
   filter:contrast(1.1);
 }
 .app-header-left{display:flex;align-items:center;gap:10px;}
-.menu-btn{background:none;border:none;color:white;font-size:22px;cursor:pointer;padding:2px 6px;display:none;}
-.app-header-flower{font-size:24px;line-height:1;}
-.app-title{font-family:'M PLUS Rounded 1c',sans-serif;font-size:14px;font-weight:700;letter-spacing:0.04em;}
-.app-title-sub{font-size:10px;opacity:0.65;margin-top:1px;}
 .user-info{display:flex;align-items:center;gap:8px;}
 .user-info-name{font-size:13px;color:rgba(255,255,255,0.85);}
 .btn-logout{
   background:rgba(245,197,24,0.15);border:1px solid rgba(245,197,24,0.4);
   color:var(--sun);padding:5px 12px;border-radius:20px;
   font-size:12px;cursor:pointer;font-family:'M PLUS Rounded 1c',sans-serif;
-  transition:all 0.2s;font-weight:600;
+  transition:all 0.2s;font-weight:600;white-space:nowrap;
 }
 .btn-logout:hover{background:var(--sun);color:var(--green-dark);}
 
@@ -307,8 +298,6 @@ html.pre-auth #app{display:flex!important;}
 
 /* ====== SIDEBAR (desktop) ====== */
 .sidebar{width:240px;background:var(--sidebar-bg);color:#e8ede8;display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto;}
-.sidebar-top{padding:14px 12px 8px;border-bottom:1px solid rgba(255,255,255,0.08);text-align:center;}
-.sidebar-flower{font-size:28px;display:block;margin-bottom:2px;}
 .sidebar-section-label{font-size:10px;letter-spacing:0.12em;opacity:0.4;padding:12px 16px 4px;display:block;}
 .snav-btn{width:100%;display:flex;align-items:center;gap:8px;padding:10px 14px;border:none;background:none;color:rgba(255,255,255,0.6);font-family:'M PLUS Rounded 1c',sans-serif;font-size:13px;cursor:pointer;border-radius:8px;transition:all 0.15s;text-align:left;}
 .snav-btn:hover{background:var(--sidebar-hover);color:rgba(255,255,255,0.9);}
@@ -407,6 +396,61 @@ select{
   cursor:default;white-space:nowrap;
 }
 
+.confirm-pill{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;background:var(--orange-light);color:#A85A0C;border:1px solid #F0C090;}
+.confirm-pill.done{background:var(--green-light);color:var(--green-dark);border-color:#A8D5AA;}
+
+/* ====== 記入状況 ====== */
+.st-card{max-width:520px;margin:0 auto;background:var(--white);border:1px solid rgba(234,217,176,0.6);border-radius:16px;box-shadow:var(--shadow);padding:16px;}
+.st-month,.st-who{display:flex;align-items:center;gap:12px;justify-content:space-between;font-size:17px;margin-bottom:12px;}
+.st-who{justify-content:flex-start;}
+.st-done{background:var(--green-light);color:var(--green-dark);}
+.st-draft{background:#FFF3C4;color:#7A5A00;}
+.st-missing{background:#FCE1DF;color:#B92B2B;}
+.st-off{background:#F3EFE6;color:#7d6c55;}
+.st-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.st-sum div{border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;}
+.st-sum strong{font-size:24px;margin:0 2px 0 6px;}
+.st-empty{padding:14px;margin-bottom:12px;border-radius:12px;background:var(--sun-light);text-align:center;font-size:14px;}
+.st-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+.st-w{text-align:center;font-size:12px;font-weight:700;color:var(--text-light);}
+.st-day{border:none;border-radius:9px;min-height:54px;padding:3px 0;text-align:center;font-family:inherit;font-size:11px;line-height:1.35;}
+button.st-day{cursor:pointer;}
+.st-day i{display:block;font-style:normal;font-size:19px;font-weight:700;line-height:1.3;}
+.st-day.st-off i{font-size:12px;line-height:2;}
+.st-day.st-none{background:#fff;color:var(--text);border:1px dashed var(--border);}
+.st-day.today{outline:3px solid var(--sun);}
+.st-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:14px;}
+.st-legend b{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:6px;margin-right:5px;}
+.bottom-nav-inner.many .bnav-btn.active .bnav-icon-wrap{padding:3px 8px;}
+.bottom-nav-inner.many .bnav-label{letter-spacing:-0.02em;white-space:nowrap;}
+
+.st-panel{background:var(--white);border:1px solid rgba(234,217,176,0.6);border-radius:16px;box-shadow:var(--shadow);padding:16px;}
+.st-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.st-bar .st-month{margin:0;}
+.st-tools{display:flex;flex-wrap:wrap;gap:8px;}
+.st-tools .on{background:var(--green-dark);border-color:var(--green-dark);color:#fff;}
+.st-ask{background:var(--orange-light);border:1px solid #F0C090;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;}
+.st-ask p{width:100%;font-weight:700;}
+.st-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;}
+.st-table{border-collapse:separate;border-spacing:0;font-size:13px;width:100%;}
+.st-table th,.st-table td{border-bottom:1px solid #f0e6cc;text-align:center;padding:3px 1px;min-width:28px;}
+.st-table thead th{background:var(--green-dark);color:#fff;font-size:11px;line-height:1.3;padding:6px 0;}
+.st-table thead th.off{background:#6A876B;}
+.st-table thead th.today{color:var(--sun);}
+.st-table .st-name{position:sticky;left:0;z-index:1;text-align:left;padding:3px 8px;white-space:nowrap;background:#fff;}
+.st-table thead th.st-name{background:var(--green-dark);}
+.st-table td button{border:none;border-radius:6px;font-family:inherit;font-weight:700;cursor:pointer;color:inherit;}
+.st-table td:not(.st-name) button{width:26px;height:30px;padding:0;}
+.st-table td.st-name button{background:none;font-size:13px;padding:7px 2px;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px;}
+.st-table button.st-done{color:var(--green-dark);}.st-table button.st-draft{color:#7A5A00;}.st-table button.st-missing{color:#B92B2B;}
+.st-table button.st-off{color:#7d6c55;font-size:11px;border:1px solid var(--border);}
+.st-plain{font-size:11px;color:#8d7d68;}
+.st-total{font-weight:700;padding:0 8px!important;white-space:nowrap;color:var(--green-dark);}
+.st-total.bad{color:#B92B2B;}.st-total.none{color:var(--warm-gray);font-size:11px;}
+.st-help{font-size:12px;color:var(--text-light);margin-top:10px;}
+.closed-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;}
+.closed-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border);font-size:13px;}
+
 /* ====== ENTRIES ====== */
 .entry-grid{display:flex;flex-direction:column;gap:16px;}
 .entry-card{
@@ -426,10 +470,22 @@ select{
 .badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:700;}
 .badge-sage{background:var(--green-light);color:var(--green-dark);border:1px solid #A8D5AA;}
 .badge-year{background:var(--sky-light);color:#1A6A9A;border:1px solid #A0D4EE;}
-.badge-confirm{background:var(--confirm);color:white;}
-.badge-pending{background:var(--orange-light);color:var(--orange);border:1px solid #F0C090;}
 .entry-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
 .entry-body{padding:16px;}
+.entry-card.folded .entry-body{display:none;}
+.entry-toggle{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;
+  background:var(--white);border:none;cursor:pointer;text-align:left;font-family:inherit;font-size:13px;color:var(--text);
+}
+.entry-toggle:hover{background:var(--sun-light);}
+.entry-preview{flex:1;min-width:0;line-height:1.6;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+.entry-preview.empty{color:var(--warm-gray);}
+.entry-cmt-count{font-size:12px;color:var(--warm-gray);white-space:nowrap;}
+.entry-toggle-label{margin-left:auto;font-size:12px;font-weight:700;color:var(--green-dark);white-space:nowrap;}
+.entry-toggle-label::after{content:'▼ 全文を見る';}
+[aria-expanded="true"]>.entry-toggle-label::after{content:'▲ たたむ';}
+.entry-card:not(.folded) .entry-preview,.entry-card:not(.folded) .entry-cmt-count{display:none;}
+.entry-card:not(.folded) .entry-toggle{border-bottom:1px solid var(--border);}
 
 .report-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
 .report-field.full{grid-column:1/-1;}
@@ -486,15 +542,6 @@ select{
 .filter-bar .field-group{min-width:130px;max-width:180px;}
 
 /* ====== SETTINGS ====== */
-.staff-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
-.staff-chip{display:flex;align-items:center;gap:6px;padding:7px 14px;background:var(--sun-light);border-radius:20px;font-size:13px;color:var(--sun-dark);border:1.5px solid var(--sun);font-weight:600;}
-.chip-del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:15px;line-height:1;padding:0 2px;}
-.add-row{display:flex;gap:8px;}
-.user-table{width:100%;border-collapse:collapse;font-size:13px;}
-.user-table th{text-align:left;padding:10px 12px;background:var(--green-light);color:var(--green-dark);font-weight:700;border-bottom:2px solid #A8D5AA;}
-.user-table td{padding:10px 12px;border-bottom:1px solid var(--border);}
-.user-table tr:last-child td{border-bottom:none;}
-.user-table tr:hover td{background:var(--sun-light);}
 
 /* ====== NOTICES ====== */
 .notice-card{
@@ -512,7 +559,6 @@ select{
   border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap;
 }
 .notice-title{font-size:15px;font-weight:700;color:var(--text);flex:1;}
-.notice-meta{font-size:11px;color:var(--warm-gray);margin-top:3px;}
 .notice-badge-unread{
   background:var(--orange);color:white;
   padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;
@@ -528,7 +574,6 @@ select{
   color:var(--text);white-space:pre-wrap;border-bottom:1px solid var(--border);
 }
 .notice-footer{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
-.notice-range{font-size:11px;color:var(--warm-gray);}
 .notice-range-badges{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
 .range-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700;}
 .rbadge-all{background:var(--green-dark);color:white;}
@@ -598,7 +643,7 @@ select{
   /* 専用印刷モード(doPrint): print-areaのみ表示（#print-areaの非表示ルールより後で上書きするため順序に注意） */
   body.print-active>*:not(#print-area){display:none!important;}
   /* 通常ブラウザ印刷: 記録内容以外のUI要素を非表示 */
-  #print-area,#login-screen,#toast,#year-panel,#excel-modal,.bottom-nav,.notice-alert{display:none!important;}
+  #print-area,#login-screen,#toast,#excel-modal,#closed-modal,.bottom-nav,.notice-alert{display:none!important;}
   body.print-active #print-area{
     display:block!important;
     width:100%;
@@ -610,8 +655,7 @@ select{
   }
   body.print-active #print-area img{width:100%!important;display:block!important;max-width:297mm!important;}
   .app-header,.sidebar,.topbar,.year-tab-bar,#year-tabs-pc,.filter-bar,#select-all-row{display:none!important;}
-  .entry-actions,.echeck,.td-actions{display:none!important;}
-  .entry-table th:first-child,.entry-table td:first-child{display:none!important;}
+  .entry-actions,.echeck{display:none!important;}
   .app-shell{overflow:visible!important;}
   .main-area{overflow:visible!important;}
   .content{overflow:visible!important;max-height:none!important;}
@@ -653,7 +697,6 @@ select{
   .hdp-time{border:1pt solid #000;padding:1.5mm;text-align:center;font-size:8.5pt;width:14mm;white-space:nowrap;font-weight:bold;}
   .hdp-th-main{border:1pt solid #000;padding:1.5mm;text-align:center;background:#f0f0f0;font-size:9pt;font-weight:bold;}
   .hdp-th{border:1pt solid #000;padding:1.5mm;text-align:center;background:#f9f9f9;font-size:9pt;font-weight:bold;}
-  .hdp-snack{border:1pt solid #000;border-top:none;padding:2mm;font-size:9pt;background:#fffbe6;font-weight:bold;}
   .hdp-rs{border-bottom:1pt solid #000;padding:1mm 1.5mm;}
   .hdp-rs-flex{flex:1;border-bottom:none;}
   .hdp-rl{font-size:8pt;color:#444;font-weight:bold;margin-bottom:1mm;}
@@ -663,7 +706,6 @@ select{
   .hdp-count{border-collapse:collapse;width:65%;margin-top:2mm;margin-left:auto;}
   .hdp-count th,.hdp-count td{border:1pt solid #000;padding:1.5mm 4mm;text-align:center;font-size:9pt;}
   .hdp-count th{background:#f0f0f0;font-weight:bold;}
-  .hdp-page .hdp-snack,
   .hdp-page td[style*="fffbe6"],
   .hdp-page tr td[style*="background:#fffbe6"]{background:#fff!important;-webkit-print-color-adjust:exact;}
 }
@@ -677,25 +719,6 @@ select{
 @media (max-width: 768px) {
   .hd-info-grid {
     grid-template-columns: 1fr !important;
-  }
-  .hd-headcount-row > div {
-    flex: 1 0 calc(50% - 8px);
-    min-width: 130px;
-  }
-  .hd-headcount-row > div:first-child {
-    flex: 1 0 100% !important;
-  }
-  .hd-headcount-row input {
-    width: 100% !important;
-    height: 44px;
-    font-size: 18px;
-    padding: 8px;
-    text-align: center;
-    font-weight: bold;
-  }
-  .hd-headcount-row .field-label {
-    font-size: 13px;
-    margin-bottom: 4px;
   }
 }
 /* ====== UPDATE BANNER ====== */
@@ -752,13 +775,10 @@ select{
   padding:3px 16px;margin-bottom:1px;
 }
 
-#year-panel.open{transform:translateY(0);}
-.yp-handle{width:40px;height:4px;background:var(--sun);border-radius:2px;margin:8px auto 10px;opacity:0.6;}
-.yp-close{width:100%;text-align:center;padding:8px;color:rgba(255,255,255,0.4);font-size:12px;background:none;border:none;cursor:pointer;font-family:'M PLUS Rounded 1c',sans-serif;}
 
 /* ====== DESKTOP ====== */
 @media(min-width:769px){
-  .bottom-nav,.year-panel{display:none!important;}
+  .bottom-nav{display:none!important;}
 
   /* Admin user class */
   body:not(.admin-user) #pcnav-users{display:none!important;}
@@ -863,7 +883,6 @@ select{
     gap:8px;
   }
   .login-logo-img{display:none!important;}
-  .login-logo-icon{display:none!important;}
   .login-logo-title{display:none!important;}
   .login-header-content{padding:0;}
   .login-body{
@@ -918,7 +937,6 @@ select{
   .content{overflow-y:auto;padding:12px 12px 84px;flex:1;}
   .bottom-nav{display:block;}
 
-  .menu-btn{display:none;}
   .app-header{padding:0;}
   .app-header-inner{padding:10px 14px;}
   .app-header-nav{display:none!important;}
@@ -1075,7 +1093,6 @@ select{
   .filter-bar .field-group{min-width:100%;max-width:100%;}
 
   #users-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
-  .user-table{min-width:520px;}
 
   .toast{bottom:76px;}
 }
@@ -1089,24 +1106,27 @@ select{
     background:#fff;
     border-bottom:none;
     padding:0;
+    flex-wrap:wrap; /* 幅が足りない時はメニューを次の行へ送り、画面外に出さない */
     box-shadow:0 2px 12px rgba(0,0,0,0.08);
   }
+  .app-header .user-info-name{white-space:nowrap;}
   .app-header-inner{
     display:flex;align-items:center;justify-content:space-between;
-    padding:12px 32px;border-bottom:1px solid var(--border);
+    flex:0 0 auto;gap:8px;
+    padding:12px 20px;border-bottom:1px solid var(--border);
   }
   .app-header-logo{
     height:36px;width:auto;
     mix-blend-mode:normal;filter:none;
   }
   .app-header-nav{
-    display:flex;align-items:center;gap:4px;
-    padding:0 32px;
+    display:flex;align-items:center;gap:2px;flex:1 0 auto;
+    padding:0 14px;
     background:linear-gradient(90deg,var(--green-dark),var(--sidebar-active));
     border-bottom:3px solid var(--sun);
   }
   .app-header-nav-btn{
-    padding:10px 16px;color:rgba(255,255,255,0.75);
+    padding:10px 9px;color:rgba(255,255,255,0.75);
     background:none;border:none;cursor:pointer;
     font-family:'M PLUS Rounded 1c',sans-serif;font-size:13px;font-weight:600;
     border-bottom:3px solid transparent;margin-bottom:-3px;
@@ -1122,100 +1142,9 @@ select{
   .content{padding:24px 32px;}
   .topbar{padding:14px 32px;}
 
-  /* ビュー切り替えボタン */
-  .view-mode-btns{display:flex;gap:6px;}
-  .view-mode-btn{
-    padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;
-    border:1.5px solid var(--border);background:var(--white);color:var(--warm-gray);
-    cursor:pointer;font-family:'M PLUS Rounded 1c',sans-serif;transition:all 0.2s;
-  }
-  .view-mode-btn.active{background:var(--green-dark);color:#fff;border-color:var(--green-dark);}
-  .view-mode-btn:hover:not(.active){background:var(--green-light);border-color:var(--green);}
-
-  /* ===== テーブルビュー ===== */
-  .entry-table-wrap{overflow-x:auto;border-radius:14px;box-shadow:var(--shadow);}
-  .entry-table{
-    width:100%;border-collapse:collapse;font-size:13px;
-    background:var(--white);
-  }
-  .entry-table thead tr{
-    background:linear-gradient(90deg,var(--green-dark),var(--sidebar-active));
-    color:#fff;
-  }
-  .entry-table th{
-    padding:12px 14px;font-weight:600;font-size:12px;
-    letter-spacing:0.04em;white-space:nowrap;text-align:left;
-  }
-  .entry-table td{
-    padding:10px 14px;border-bottom:1px solid var(--border);
-    vertical-align:top;font-size:13px;line-height:1.5;
-  }
-  .entry-table tr:last-child td{border-bottom:none;}
-  .entry-table tr:hover td{background:var(--sun-light);}
-  .entry-table tr.confirmed td{border-left:3px solid var(--green);}
-  .entry-table tr.unconfirmed td{border-left:3px solid var(--orange);}
-  .entry-table .cell-truncate{
-    max-width:200px;overflow:hidden;
-    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-  }
-  .entry-table .td-date{min-width:110px;font-weight:700;color:var(--green-dark);}
-  .entry-table .td-staff{min-width:80px;}
-  .entry-table .td-actions{min-width:100px;white-space:nowrap;}
-
-  /* ===== 複数日横並びビュー ===== */
-  .multiday-wrap{overflow-x:auto;}
-  .multiday-grid{
-    display:flex;gap:0;min-width:max-content;
-    border-radius:14px;overflow:hidden;box-shadow:var(--shadow);
-  }
-  .multiday-labels{
-    width:130px;flex-shrink:0;
-    background:linear-gradient(180deg,var(--green-dark),var(--sidebar-active));
-    color:#fff;
-  }
-  .multiday-label-cell{
-    padding:10px 12px;font-size:11px;font-weight:600;letter-spacing:0.04em;
-    border-bottom:1px solid rgba(255,255,255,0.1);
-    min-height:54px;display:flex;align-items:center;
-  }
-  .multiday-label-cell.header{
-    min-height:52px;background:rgba(0,0,0,0.2);
-    font-size:12px;justify-content:center;
-  }
-  .multiday-day{
-    flex:1;min-width:200px;max-width:260px;
-    background:var(--white);border-right:1px solid var(--border);
-  }
-  .multiday-day:last-child{border-right:none;}
-  .multiday-day-header{
-    padding:10px 12px;
-    background:linear-gradient(135deg,var(--sun-light),var(--cream));
-    border-bottom:2px solid var(--sun);text-align:center;
-  }
-  .multiday-day-date{font-size:13px;font-weight:700;color:var(--green-dark);}
-  .multiday-day-meta{font-size:11px;color:var(--warm-gray);margin-top:2px;}
-  .multiday-cell{
-    padding:8px 12px;border-bottom:1px solid var(--border);
-    font-size:12px;line-height:1.55;min-height:54px;
-    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
-    overflow:hidden;
-  }
-  .multiday-cell.empty{color:var(--border);font-style:italic;}
-  .multiday-confirm{
-    padding:6px 12px;border-bottom:1px solid var(--border);
-    font-size:11px;min-height:54px;display:flex;flex-direction:column;
-    gap:4px;align-items:flex-start;justify-content:center;
-  }
-  .multiday-confirm-item{
-    background:var(--confirm);color:white;
-    padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600;
-  }
 }
   
-/* 緑のフッター(年度パネル)をPCでのみ非表示にする */
-@media(min-width:769px){
-  #year-panel{display:none !important;}
-}
+
 
 /* PCログイン画面の写真エリアを広げる(25% → 45%) */
 @media(min-width:769px){
@@ -1456,7 +1385,6 @@ select{
     <!-- PC: inner layout -->
     <div class="app-header-inner">
       <div class="app-header-left">
-        <button class="menu-btn" onclick="toggleSidebar()">☰</button>
         <img src="data:image/png;base64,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" alt="HIMAWARI" class="app-header-logo">
       </div>
       <div class="user-info">
@@ -1470,6 +1398,7 @@ select{
       <button class="app-header-nav-btn active" id="pcnav-entries" onclick="showView('entries')">
         📋 記録一覧 <span id="comment-badge-pc" style="display:none;background:var(--orange);color:white;border-radius:8px;padding:0 6px;font-size:10px;margin-left:2px;"></span>
       </button>
+      <button class="app-header-nav-btn" id="pcnav-status" onclick="showView('status')">📅 記入状況</button>
       <button class="app-header-nav-btn" id="pcnav-files" onclick="showView('files')">📁 年度別ファイル</button>
       <button class="app-header-nav-btn" id="pcnav-homediary" onclick="showView('homediary')">📓 ホーム日誌</button>
       <button class="app-header-nav-btn" id="pcnav-notices" onclick="showView('notices')">
@@ -1490,6 +1419,7 @@ select{
           <button class="snav-btn active" id="nav-input" onclick="showView('input')">✏️ 日誌入力</button>
         </div>
         <div class="sdivider"></div>
+        <button class="snav-btn" id="nav-status" onclick="showView('status')">📅 記入状況</button>
         <button class="snav-btn" id="nav-files" onclick="showView('files')">📁 年度別ファイル管理</button>
         <button class="snav-btn" id="nav-homediary" onclick="showView('homediary')">📓 ホーム日誌</button>
         <span class="sidebar-section-label">📁 年度別クイックリンク</span>
@@ -1752,8 +1682,10 @@ select{
             <div class="field-group"><label class="field-label">確認状況</label>
               <select id="filter-confirm" autocomplete="off" onchange="applyFilters()">
                 <option value="">全て</option>
-                <option value="confirmed">✓ 確認済みのみ</option>
-                <option value="unconfirmed">⚠ 未確認のみ</option>
+                <option value="no_principal">園長が未確認</option>
+                <option value="no_vice">副園長が未確認</option>
+                <option value="both">両方確認済み</option>
+                <option value="none">どちらも未確認</option>
               </select>
             </div>
             <button class="btn-primary btn-sm" onclick="applyFilters()">🔍 検索</button>
@@ -1777,6 +1709,9 @@ select{
           <div id="files-breadcrumb" class="files-breadcrumb"></div>
           <div id="files-content"></div>
         </div>
+
+        <!-- STATUS VIEW（職員=カレンダー / 管理者=一覧） -->
+        <div id="view-status" class="view" onclick="onStatusClick(event)"></div>
 
         <!-- USERS VIEW (admin only) -->
         <div id="view-users" class="view">
@@ -1935,12 +1870,6 @@ select{
   </div>
 </div>
 
-<!-- Year panel (mobile) -->
-<div id="year-panel">
-  <div class="yp-handle"></div>
-  <div id="year-panel-tree"></div>
-  <button class="yp-close" onclick="closeYearPanel()">▼ 閉じる</button>
-</div>
 
 <script>
 
@@ -1959,8 +1888,9 @@ const COLL_ENTRIES = 'h_entries';
 const COLL_NOTICES = 'h_notices';
 const COLL_HOMEDIARY = 'homediary';
 const COLL_CONFIG  = 'h_config';
+const COLL_DAYOFF  = 'h_dayoff'; // 休園日・職員のお休み
 let pollInterval = null;
-let localSyncMeta = {entries:0, notices:0, homediary:0, users:0, loginOrder:0};
+let localSyncMeta = {entries:0, notices:0, homediary:0, users:0, loginOrder:0, dayoff:0};
 
 // Firestore型変換
 function toFSVal(v){
@@ -2049,7 +1979,8 @@ async function getFbAuthToken(){
   return null;
 }
 
-async function fsGetAll(coll){
+// strict: 途中でも失敗したら例外にする（「0件」と「取得失敗」を区別したい時に使う）
+async function fsGetAll(coll,{strict=false}={}){
   try{
     const token=await getFbAuthToken();
     const headers=token?{'Authorization':`Bearer ${token}`}:{};
@@ -2065,6 +1996,7 @@ async function fsGetAll(coll){
           _showFbConnError('Firestore読み取り拒否('+r.status+'): '+msg+' — Firestoreルールを確認してください');
         }
         console.warn('[fsGetAll]',coll,r.status,msg);
+        if(strict) throw new Error(msg);
         return all.length?all:[];
       }
       const d=await r.json();
@@ -2075,9 +2007,10 @@ async function fsGetAll(coll){
   }catch(e){
     if(e instanceof TypeError){
       _showFbConnError('Firestoreへの接続に失敗しました。ネットワーク・DNS・広告ブロッカーを確認してください');
-    }else{
+    }else if(!strict){
       console.warn('[fsGetAll] error:',coll,e);
     }
+    if(strict) throw e;
     return [];
   }
 }
@@ -2094,12 +2027,15 @@ async function fetchUsers(){
   return data;
 }
 
+// 取得に失敗した時は null（一部だけ取れた場合も、全件と取り違えないよう失敗として扱う）
 async function fetchEntries(){
   try{
     const cached=JSON.parse(localStorage.getItem('cache_h_entries')||'null');
     if(cached&&cached.timestamp&&Date.now()-cached.timestamp<600000) return cached.data.filter(x=>!x.deleted);
   }catch(e){}
-  const data=await fsGetAll(COLL_ENTRIES);
+  let data;
+  try{ data=await fsGetAll(COLL_ENTRIES,{strict:true}); }
+  catch(e){ console.warn('entries fetch error:',e); return null; }
   if(data.length){
     try{localStorage.setItem('cache_h_entries',JSON.stringify({data,timestamp:Date.now()}));}catch(e){}
   }
@@ -2130,6 +2066,11 @@ async function fetchHomeDiary(){
   return data.filter(x=>!x.deleted);
 }
 
+// 失敗は null、0件は []
+async function fetchDayoff(){
+  try{ return await fsGetAll(COLL_DAYOFF,{strict:true}); }
+  catch(e){ console.warn('dayoff fetch error:',e); return null; }
+}
 async function fsGet(coll,docId){
   try{
     const token=await getFbAuthToken();
@@ -2171,20 +2112,48 @@ async function fsDelete(coll,docId){
   const token=await getFbAuthToken();
   const headers={};
   if(token) headers['Authorization']=`Bearer ${token}`;
-  await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{
+  const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{
     method:'DELETE',headers
   });
+  if(!r.ok) throw new Error('サーバーから削除できませんでした('+r.status+')');
 }
 
-async function fsUpdateField(coll,docId,fieldName,value){
+// 指定した項目だけを更新する。precondition は currentDocument の条件（省略可）。失敗時は例外
+async function fsUpdateFields(coll,docId,fields,precondition=''){
   const token=await getFbAuthToken();
   const headers={'Content-Type':'application/json'};
   if(token) headers['Authorization']=`Bearer ${token}`;
-  const mask=`updateMask.fieldPaths=${fieldName}`;
-  await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}&${mask}`,{
+  const mask=Object.keys(fields).map(f=>`updateMask.fieldPaths=${f}`).join('&');
+  const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}&${mask}${precondition}`,{
     method:'PATCH',headers,
-    body:JSON.stringify({fields:{[fieldName]:toFSVal(value)}})
+    body:JSON.stringify({fields:toFSFields(fields)})
   });
+  if(!r.ok){
+    const body=await r.json().catch(()=>({}));
+    const err=new Error('サーバーに保存できませんでした('+r.status+')');
+    err.status=body.error?.status;
+    throw err;
+  }
+}
+async function fsUpdateField(coll,docId,fieldName,value){
+  await fsUpdateFields(coll,docId,{[fieldName]:value});
+}
+// サーバーの最新値に fn を適用して保存する。取得と保存の間に他の人が更新していたらやり直す
+async function fsUpdateLatest(coll,docId,fieldName,fn){
+  for(let i=0;;i++){
+    const token=await getFbAuthToken();
+    const headers=token?{'Authorization':`Bearer ${token}`}:{};
+    const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{headers});
+    if(!r.ok) throw new Error('最新の内容を取得できませんでした('+r.status+')');
+    const doc=await r.json();
+    const value=fn(fromFSDoc(doc)[fieldName]);
+    try{
+      await fsUpdateFields(coll,docId,{[fieldName]:value},'&currentDocument.updateTime='+encodeURIComponent(doc.updateTime));
+      return value;
+    }catch(e){
+      if(i>=2||!['FAILED_PRECONDITION','ABORTED'].includes(e.status)) throw e;
+    }
+  }
 }
 
 // 論理削除（ゴミ箱方式）：deleted / deletedAt / deletedById / deletedByName をまとめて更新。復元時は deleted=false
@@ -2219,10 +2188,10 @@ async function fsSoftDelete(coll,docId,deleted){
 // ==================================================
 let entries=[];
 let users=[];
+let dayoff=[]; // 休園日 {id,type:'closed',from,to,label} ／ 個人のお休み {id,type:'leave',userId,date}
 let currentUser=null; // logged-in user
 let cvFilter={year:null,staff:null};
 let loginOrder=null; // Firestoreから取得・キャッシュする並び順
-let viewMode='cards'; // ★追加: PC表示モード(cards/table/weekly)の初期値。未宣言だとReferenceErrorになる
 let currentView='entries'; // ★追加: 現在のビュー(showViewから書き込まれる)
 // 一覧の表示件数（設定画面で変更、localStorage 'ls_pageSize' に保存。'all'=全件）
 const DEFAULT_PAGE_SIZE=30;
@@ -2257,9 +2226,6 @@ const ROLE_LABEL={
   'senior':'年長','middle':'年中','junior':'年少',
   'sesame':'セサミ','free':'フリー','part_time':'アルバイト'
 };
-// お知らせ全区分閲覧可能な役職
-const NOTICE_FULL_ACCESS=['principal','advisor','vice_principal','head_teacher','asst_head','free'];
-const ROLE_ORDER={'principal':0,'vice_principal':1,'staff':2};
 const WX={'晴':'☀️','曇':'🌥','雨':'🌧','雪':'❄️','晴時々曇':'⛅','曇時々雨':'🌦',
   '晴時々雨':'🌤☂️','晴のち曇':'☀️→🌥','曇のち晴':'🌥→☀️',
   '曇のち雨':'🌥→🌧','雨のち曇':'🌧→🌥','雨のち晴':'🌧→☀️'};
@@ -2284,12 +2250,7 @@ async function init(){
   // まずlocalStorageから即時読み込み（確実）
   loadLocal();
   // 前回の同期メタを復元（ログイン直後の全件取り直しを省く）
-  try{
-    const sm=JSON.parse(localStorage.getItem('ls_syncMeta')||'null');
-    if(sm&&typeof sm==='object') Object.assign(localSyncMeta,sm);
-  }catch(e){}
-  // ホーム日誌は起動時にローカルから復元していないため、初回ポーリングで必ず取得する
-  localSyncMeta.homediary=0;
+  restoreSyncMeta();
   // 端末にユーザーが1人もいない初回だけは同期を待ってからログイン画面を出す
   if(!users.length){
     await syncOnStartup();
@@ -2310,7 +2271,17 @@ async function init(){
     if(currentView==='entries'){ renderEntries(); populatePcFilters(); }
     if(currentView==='notices') renderNotices();
     if(currentView==='users') renderUsersTable();
+    if(currentView==='status') renderStatusView();
   }).catch(e=>console.warn('startup sync error:',e));
+}
+function restoreSyncMeta(){
+  try{
+    const sm=JSON.parse(localStorage.getItem('ls_syncMeta')||'null');
+    if(sm&&typeof sm==='object') Object.assign(localSyncMeta,sm);
+  }catch(e){}
+  // ホーム日誌は起動時にローカルから復元しておらず、お休みは端末の容量不足で古いまま残ることがあるため、初回ポーリングで必ず取得する
+  localSyncMeta.homediary=0;
+  localSyncMeta.dayoff=0;
 }
 // 起動時のFirebase同期（users / entries / notices / loginOrder を並列取得）
 async function syncOnStartup(){
@@ -2324,7 +2295,7 @@ async function syncOnStartup(){
     ]);
     if(fu.length){ users=fu; saveLocal(); }
     else if(!users.length){ await initDefaultUsersDb(); }
-    if(fe.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); }
+    if(fe?.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); }
     if(fn.length){ notices=fn.filter(n=>n.title&&n.authorName&&n.createdAt); notices.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')); saveLocal(); }
     // 並び順（旧localStorage値があれば移行して削除）
     if(orderDoc!==ORDER_ERR){
@@ -2388,6 +2359,8 @@ function loadLocal(){
     let n=localStorage.getItem('ls_notices')
           ||localStorage.getItem('hoiku-notices-v1');
     let h=localStorage.getItem('ls_homediary');
+    const off=localStorage.getItem('ls_dayoff');
+    if(off) dayoff=JSON.parse(off);
     if(u) users=JSON.parse(u);
     if(e){ entries=JSON.parse(e); entries.sort((a,b)=>b.date.localeCompare(a.date)); }
     if(n) notices=JSON.parse(n);
@@ -2401,11 +2374,11 @@ function saveLocal(){
     localStorage.setItem('ls_entries', JSON.stringify(entries));
     localStorage.setItem('ls_notices', JSON.stringify(notices));
     localStorage.setItem('ls_homediary', JSON.stringify(homeDiaryEntries));
+    localStorage.setItem('ls_dayoff', JSON.stringify(dayoff));
   }catch(_){}
 }
 
 // storage: use Firestore
-function saveStorage(){} // no-op: Firestore handles saves
 
 async function initDefaultUsersDb(){
   // 取得失敗を「職員0人」と誤認して既存の管理者を上書きしないよう、
@@ -2425,7 +2398,6 @@ async function initDefaultUsersDb(){
   if(!r.ok) throw new Error('初期ユーザーを作成できませんでした('+r.status+')');
   users=[u];
 }
-function initDefaultUsers(){ initDefaultUsersDb(); }
 
 // ==================================================
 // LOGIN
@@ -2441,13 +2413,16 @@ function saveLoginOrder(order){
 }
 
 // 書き込み時に _sync メタドキュメントの該当フィールドを更新
-function touchSync(field){
-  const ts = Date.now();
-  localSyncMeta[field] = ts;
+async function touchSync(field){
   // 自分の書き込みで古くなった取得キャッシュを破棄（同期メタ保存後のリロードで古いデータに戻らないように）
   const cacheKey={entries:'cache_h_entries',notices:'cache_h_notices',homediary:'cache_homediary',users:'cache_h_users'}[field];
   if(cacheKey){ try{localStorage.removeItem(cacheKey);}catch(e){} }
-  fsUpdateField(COLL_CONFIG,'_sync',field,ts).catch(()=>{});
+  const sync=await fsGet(COLL_CONFIG,'_sync');
+  const remote=sync?.[field]||0;
+  const ts=Math.max(Date.now(),remote+1);
+  // 他の端末の未取得の変更があれば手元の時刻は進めず、次の同期で取り込む
+  if(sync&&remote<=(localSyncMeta[field]||0)) localSyncMeta[field]=ts;
+  await fsUpdateField(COLL_CONFIG,'_sync',field,ts).catch(()=>{});
 }
 function getOrderedUsers(){
   const order=getLoginOrder();
@@ -2634,6 +2609,8 @@ function stopAutoLogoutWatcher() {
 function logout(){
   stopAutoLogoutWatcher();
   currentUser=null;pinBuffer='';loginSelectedUser=null;
+  statusMonth='';statusUserId=null;
+  closeAllEntries();
   localStorage.removeItem('ls_currentUser');
   localStorage.removeItem('ls_session');
   localStorage.removeItem('ls_lastActiveAt');
@@ -2676,7 +2653,7 @@ function onLogin(){
     document.body.classList.toggle('admin-user', isAdmin(u));
     updatePcAdminNav();
     cvFilter={year:null,staff:null};
-    const _validViews=['input','entries','files','notices','homediary'];
+    const _validViews=['input','entries','status','files','notices','homediary'];
     const _adminViews=['users','settings'];
     const _savedView=localStorage.getItem('ls_lastView');
     let _target;
@@ -2707,8 +2684,9 @@ function renderBottomNav(){
   const inner=document.getElementById('bnav-inner');
   if(!inner)return;
   const tabs=isAdmin(currentUser)
-    ?[{id:'entries',icon:'📋',label:'記録'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'files',icon:'📁',label:'年度別'},{id:'users',icon:'👥',label:'管理'},{id:'settings',icon:'⚙️',label:'設定'}]
-    :[{id:'input',icon:'✏️',label:'入力'},{id:'entries',icon:'📋',label:'記録'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'settings',icon:'⚙️',label:'設定'}];
+    ?[{id:'entries',icon:'📋',label:'記録'},{id:'status',icon:'📅',label:'記入状況'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'files',icon:'📁',label:'年度別'},{id:'users',icon:'👥',label:'管理'},{id:'settings',icon:'⚙️',label:'設定'}]
+    :[{id:'input',icon:'✏️',label:'入力'},{id:'entries',icon:'📋',label:'記録'},{id:'status',icon:'📅',label:'記入状況'},{id:'homediary',icon:'📓',label:'ホーム日誌'},{id:'notices',icon:'📢',label:'お知らせ'},{id:'settings',icon:'⚙️',label:'設定'}];
+  inner.classList.toggle('many',tabs.length>6);
   inner.innerHTML=tabs.map(t=>`
     <button class="bnav-btn" id="bnav-${t.id}" onclick="bnavTap('${t.id}')">
       <div class="bnav-icon-wrap" style="position:relative;">
@@ -2720,7 +2698,7 @@ function renderBottomNav(){
 }
 
 function bnavTap(id){
-  closeYearPanel();showView(id);
+  showView(id);
 }
 
 function updateBnavActive(view){
@@ -2729,53 +2707,9 @@ function updateBnavActive(view){
   if(el)el.classList.add('active');
 }
 
-let yearPanelOpen=false;
-function toggleYearPanel(){
-  yearPanelOpen=!yearPanelOpen;
-  const p=document.getElementById('year-panel');
-  p.style.display='block';
-  p.offsetHeight; // reflow
-  p.classList.toggle('open',yearPanelOpen);
-  if(yearPanelOpen)renderYearPanelTree();
-  const btn=document.getElementById('bnav-files');
-  if(btn)btn.classList.toggle('active',yearPanelOpen);
-}
-function closeYearPanel(){
-  yearPanelOpen=false;
-  const p=document.getElementById('year-panel');
-  if(p){p.classList.remove('open');}
-  const btn=document.getElementById('bnav-files');
-  if(btn)btn.classList.remove('active');
-}
 
-function renderYearPanelTree(){
-  const tree=document.getElementById('year-panel-tree');
-  if(!tree)return;
-  const years=getYears();
-  if(!years.length){tree.innerHTML='<div style="padding:12px 16px;font-size:13px;color:rgba(200,216,202,0.6);">記録はまだありません</div>';return;}
-  tree.innerHTML=years.map(year=>`
-    <div>
-      <button class="year-btn" onclick="toggleYearInPanel(${year})" id="ypbtn-${year}">
-        <span class="year-icon">▶</span> 📁 ${year}年度
-        <span class="sbadge">${countE(year,null)}</span>
-      </button>
-      <div class="staff-list" id="ypsl-${year}" style="display:none;">
-        <button class="staff-btn" onclick="selectFilterMobile(${year},null)">📂 全員 <span class="sbadge">${countE(year,null)}</span></button>
-        ${getStaffForYear(year).map(s=>`<button class="staff-btn" onclick="selectFilterMobile(${year},'${s}')">👤 ${s} <span class="sbadge">${countE(year,s)}</span></button>`).join('')}
-      </div>
-    </div>`).join('');
-}
 
-function toggleYearInPanel(year){
-  const sl=document.getElementById('ypsl-'+year);
-  const open=sl.style.display!=='none';
-  sl.style.display=open?'none':'block';
-  sl.previousElementSibling.classList.toggle('open',!open);
-}
 
-function selectFilterMobile(year,staff){
-  cvFilter={year,staff};syncFiltersToDom();closeYearPanel();renderYearTree();showView('entries');
-}
 
 // ==================================================
 // FISCAL YEAR
@@ -2932,6 +2866,8 @@ function filesOpenStaff(year,staff){
 // VIEW SWITCHING
 // ==================================================
 function showView(v){
+  // 記入状況から開いた1日だけの絞り込みは、一覧を離れたら解除する
+  if(v!=='entries'&&statusDrill){ statusDrill=false; clearFilters(); }
   currentView=v;
   try{localStorage.setItem('ls_lastView',v);}catch(e){}
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
@@ -2952,7 +2888,8 @@ function showView(v){
     notices:['📢 お知らせ','園内連絡・共有事項'],
     users:['ユーザー管理','PIN・権限の設定'],
     settings:['設定','PINの変更・データ管理'],
-    homediary:['📓 ホーム日誌','ホームの活動記録']
+    homediary:['📓 ホーム日誌','ホームの活動記録'],
+    status:['📅 記入状況','日誌を書いた日・書いていない日']
   };
   const t=titles[v]||['',''];
   const tt=document.getElementById('topbar-title');
@@ -2971,17 +2908,8 @@ function showView(v){
     if(isAdmin(currentUser)) populateStaffSearchSelect();
     populateYearSelect(); // ★追加: 年度selectのoptionを最新化
     renderYearTabs();
-    // PC view mode buttons
     const ta=document.getElementById('topbar-actions');
-    if(ta&&window.innerWidth>=769){
-      ta.innerHTML=`<div class="view-mode-btns">
-        <button class="view-mode-btn ${viewMode==='cards'?'active':''}" data-mode="cards" onclick="setViewMode('cards')">🃏 カード</button>
-        <button class="view-mode-btn ${viewMode==='table'?'active':''}" data-mode="table" onclick="setViewMode('table')">📊 テーブル</button>
-        <button class="view-mode-btn ${viewMode==='weekly'?'active':''}" data-mode="weekly" onclick="setViewMode('weekly')">📅 横並び</button>
-      </div>`;
-    } else if(ta){
-      ta.innerHTML=''; // モバイル時はクリア
-    }
+    if(ta) ta.innerHTML='';
     renderEntries();
   }
   if(v==='notices') renderNotices();
@@ -2994,6 +2922,11 @@ function showView(v){
     const ps = document.getElementById('setting-page-size');
     if(ps) ps.value = pageSize===Infinity ? 'all' : String(pageSize);
     renderDataStats();
+  }
+  if(v==='status'){
+    const ta=document.getElementById('topbar-actions');
+    if(ta) ta.innerHTML='';
+    renderStatusView();
   }
   if(v==='files'){
     // PC用：トップバーアクションをクリア
@@ -3016,9 +2949,13 @@ function showView(v){
 // ==================================================
 // DATE HELPERS
 // ==================================================
+// 端末の時刻での YYYY-MM-DD（toISOString は世界標準時のため、朝9時前に前日になる）
+function localDateStr(d=new Date()){
+  const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
 function setDefaultDate(){
-  const d=new Date();
-  document.getElementById('input-date').value=d.toISOString().split('T')[0];
+  document.getElementById('input-date').value=localDateStr();
   updateWeekday();
 }
 function updateWeekday(){
@@ -3035,14 +2972,11 @@ function fmtDt(isoStr){
   const d=new Date(isoStr);
   return `${d.getMonth()+1}/${d.getDate()}`;
 }
-function getWeek(dateStr){
-  const d=new Date(dateStr),fy=getFY(dateStr);
-  return Math.ceil((d-new Date(fy,3,1))/(7*86400000))+1;
-}
 
 // ==================================================
 // SAVE ENTRY
 // ==================================================
+let _unsentEntry=null; // 送信に失敗した新しい日誌の番号（再提出で二重に作らないため）
 async function saveEntry(isDraft=false){
   isDraft=!!isDraft;
   const date=document.getElementById('input-date').value;
@@ -3051,7 +2985,11 @@ async function saveEntry(isDraft=false){
   const existing=entries.find(e=>e.staff===staff&&e.date===date);
   // isDraft がない既存データは提出済み扱い
   if(isDraft&&existing&&!existing.isDraft){showToast('⚠️ 提出済みの記録は下書きに戻せません');return;}
-  const docId=String(existing?.id||Date.now());
+  const unsentKey=staff+'|'+date;
+  const docId=String(existing?.id||(_unsentEntry?.key===unsentKey?_unsentEntry.id:Date.now()));
+  const inputIds=Object.keys(INPUT_FIELDS);
+  const typed=()=>JSON.stringify(inputIds.map(id=>document.getElementById(id).value));
+  const sent=typed();
   const entry={
     id:Number(docId),staff,date,
     weekday:document.getElementById('input-weekday').value,
@@ -3066,8 +3004,6 @@ async function saveEntry(isDraft=false){
     guardian:document.getElementById('input-guardian').value,
     reflection:document.getElementById('input-reflection').value,
     episode:document.getElementById('input-episode').value,
-    confirmations:existing?.confirmations||[],
-    comments:existing?.comments||[],
     isDraft,
     savedAt:new Date().toISOString()
   };
@@ -3080,23 +3016,44 @@ async function saveEntry(isDraft=false){
      'absence','guardian','reflection','episode'
     ].forEach(key=>{if(!entry[key]&&existing[key])entry[key]=existing[key];});
   }
-  // ローカルに即時保存
-  entries=entries.filter(e=>e.id!==entry.id);
-  entries.push(entry);
-  entries.sort((a,b)=>b.date.localeCompare(a.date));
-  saveLocal();
-  renderYearTree();
-  renderYearTabs();
-  if(currentView==='entries') renderEntries();
+  // サーバーに届いてから手元の一覧に入れる（届く前に入れると、失敗しても「書いた日」に見えてしまう）
+  const putLocal=()=>{
+    const cur=entries.find(e=>e.id===entry.id)||existing;
+    entries=entries.filter(e=>e.id!==entry.id);
+    entries.push({confirmations:[],comments:[],...cur,...entry});
+    entries.sort((a,b)=>b.date.localeCompare(a.date));
+    saveLocal();
+    renderYearTree();
+    renderYearTabs();
+    if(currentView==='entries') renderEntries();
+  };
+  const buttons=[...document.querySelectorAll('button[onclick^="saveEntry"]')];
+  buttons.forEach(b=>{b.disabled=true;});
+  try{
+    // 編集時は確認・コメント・既読を送らない（画面が古いと、他の人が付けた分を消してしまうため）
+    if(existing) await fsUpdateFields(COLL_ENTRIES,docId,{...entry,deleted:false});
+    else{
+      _unsentEntry={key:unsentKey,id:docId};
+      await fsSet(COLL_ENTRIES,docId,{...entry,confirmations:[],comments:[]});
+      _unsentEntry=null;
+    }
+  }catch(e){
+    console.warn('Firebase save error:',e);
+    showToast('⚠️ サーバーに保存できませんでした。通信を確認して、もう一度お試しください',6000);
+    return;
+  }finally{
+    buttons.forEach(b=>{b.disabled=false;});
+  }
+  touchSync('entries');
+  if(currentUser?.name!==staff) return;
+  putLocal();
   if(isDraft){
     showToast('📝 下書きを保存しました（あなただけに表示されます）');
   }else{
     showToast('✅ 提出しました！');
-    clearInputForm();
+    // 送信中に書き足された文章は消さない
+    if(document.getElementById('input-date').value===date&&typed()===sent) clearInputForm();
   }
-  // Firebaseにも非同期で同期
-  fsSet(COLL_ENTRIES,docId,entry).catch(e=>console.warn('Firebase save error:',e));
-  touchSync('entries');
 }
 function clearInputForm(){
   ['input-weekly-goal','input-daily-goal','input-activity','input-support',
@@ -3158,13 +3115,9 @@ function getFiltered(){
   if(fdFrom) list=list.filter(e=>e.date && e.date>=fdFrom);
   if(fdTo)   list=list.filter(e=>e.date && e.date<=fdTo);
 
-  // 確認状況フィルタ: confirmed=確認済みのみ / unconfirmed=未確認のみ / 空=全て
+  // 確認状況フィルタ（園長・副園長を別々に判定）
   const fc=document.getElementById('filter-confirm')?.value;
-  if(fc==='confirmed'){
-    list=list.filter(e=>e.confirmations && e.confirmations.length>0);
-  } else if(fc==='unconfirmed'){
-    list=list.filter(e=>!e.confirmations || e.confirmations.length===0);
-  }
+  if(fc) list=list.filter(e=>matchesConfirmFilter(e,users,fc));
 
   return list;
 }
@@ -3202,7 +3155,7 @@ function clearFilters(){
 function renderEntries(){
   const filtered=getFiltered();
   // フィルタ・年度・表示モードが変わったら表示件数をリセット
-  const listKey=JSON.stringify([cvFilter,viewMode,
+  const listKey=JSON.stringify([cvFilter,
     ...['filter-year','filter-staff-search','filter-month','filter-date-from','filter-date-to','filter-confirm']
       .map(id=>document.getElementById(id)?.value||'')]);
   if(listKey!==_entriesListKey){ _entriesListKey=listKey; entriesShown=pageSize; }
@@ -3212,7 +3165,7 @@ function renderEntries(){
   if(!entries.length && currentUser){
     c.innerHTML=`<div class="no-data"><div class="no-data-icon">🔄</div><div class="no-data-text">読み込み中...</div></div>`;
     fetchEntries().then(fe=>{
-      if(fe.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); renderEntries(); }
+      if(fe?.length){ entries=fe; entries.sort((a,b)=>b.date.localeCompare(a.date)); saveLocal(); renderEntries(); }
     }).catch(()=>{});
     return;
   }
@@ -3228,8 +3181,7 @@ function renderEntries(){
       if(fyDom||cvFilter.year) conds.push(`年度=${fyDom||cvFilter.year}年度`);
       if(fssDom||cvFilter.staff) conds.push(`職員=${fssDom||cvFilter.staff}`);
       if(fmDom) conds.push(`月=${fmDom}`);
-      if(fcDom==='confirmed') conds.push('確認状況=確認済みのみ');
-      else if(fcDom==='unconfirmed') conds.push('確認状況=未確認のみ');
+      if(fcDom) conds.push('確認状況='+document.getElementById('filter-confirm').selectedOptions[0].text);
       const condText=conds.length?`<div style="font-size:12px;color:var(--warm-gray);margin-top:8px;">適用中のフィルタ：<strong>${conds.join(' / ')}</strong></div>`:'';
       // 全体には記録があるのに、フィルタで0件になっている → 自動的にフィルタリセット案内
       c.innerHTML=`<div class="no-data" style="background:#fff8e1;border:2px solid var(--sun);">
@@ -3251,37 +3203,30 @@ function renderEntries(){
     }
     return;
   }
-  const isPC=window.innerWidth>=769;
   try{
     const shown=filtered.slice(0,entriesShown);
     const moreBtn=moreButtonHtml(filtered.length-shown.length,'showMoreEntries()');
-    if(isPC&&viewMode==='table'){
-      c.innerHTML=renderEntriesTable(shown)+moreBtn;
-    } else if(isPC&&viewMode==='weekly'){
-      c.innerHTML=renderEntriesWeekly(filtered);
-    } else {
-      // カード描画は1件ごとに try-catch して、1件のエラーで全体が止まらないようにする
-      c.innerHTML=shown.map(e=>{
-        try{ return renderEntryCard(e); }
-        catch(err){
-          console.error('renderEntryCard error for entry id='+e.id, err, e);
-          return `<div class="entry-card unconfirmed" style="background:#fff0f0;">
-            <div class="entry-card-header">
-              <div class="entry-meta">
-                <span class="entry-date">⚠️ 表示エラー</span>
-                <span class="badge badge-sage">${e.staff||'?'}</span>
-                <span class="badge badge-year">${e.fiscalYear||'?'}年度</span>
-                <span style="font-size:11px;">日付: ${e.date||'?'}</span>
-              </div>
+    // カード描画は1件ごとに try-catch して、1件のエラーで全体が止まらないようにする
+    c.innerHTML=shown.map(e=>{
+      try{ return renderEntryCard(e); }
+      catch(err){
+        console.error('renderEntryCard error for entry id='+e.id, err, e);
+        return `<div class="entry-card unconfirmed" style="background:#fff0f0;">
+          <div class="entry-card-header">
+            <div class="entry-meta">
+              <span class="entry-date">⚠️ 表示エラー</span>
+              <span class="badge badge-sage">${e.staff||'?'}</span>
+              <span class="badge badge-year">${e.fiscalYear||'?'}年度</span>
+              <span style="font-size:11px;">日付: ${e.date||'?'}</span>
             </div>
-            <div class="entry-body" style="padding:14px;font-size:12px;color:#a04040;">
-              この記録の表示中にエラーが発生しました（id: ${e.id}）。<br>
-              ブラウザの開発者ツール(F12)のコンソールでエラー内容を確認してください。
-            </div>
-          </div>`;
-        }
-      }).join('')+moreBtn;
-    }
+          </div>
+          <div class="entry-body" style="padding:14px;font-size:12px;color:#a04040;">
+            この記録の表示中にエラーが発生しました（id: ${e.id}）。<br>
+            ブラウザの開発者ツール(F12)のコンソールでエラー内容を確認してください。
+          </div>
+        </div>`;
+      }
+    }).join('')+moreBtn;
   }catch(err){
     console.error('renderEntries error:', err);
     c.innerHTML=`<div class="no-data" style="background:#fff0f0;border:2px solid var(--danger);">
@@ -3305,9 +3250,29 @@ function showMoreEntries(){
 }
 
 const DRAFT_BADGE='<span style="font-size:11px;padding:2px 8px;background:#fff3cd;border:1px solid #ffc107;border-radius:10px;color:#856404;">📝 下書き</span>';
+// 記録一覧で全文を開いている日誌。描き直しても開いたままにするため番号で覚える
+const openEntryIds=new Set();
+function toggleEntry(id){
+  const key=String(id), open=!openEntryIds.has(key);
+  open?openEntryIds.add(key):openEntryIds.delete(key);
+  // 書きかけのコメントを消さないよう、描き直さずに表示だけ切り替える
+  const el=document.getElementById('card-'+id);
+  if(!el) return;
+  el.classList.toggle('folded',!open);
+  el.querySelector('.entry-toggle')?.setAttribute('aria-expanded',String(open));
+}
+function closeAllEntries(){ openEntryIds.clear(); }
+function entryToggleHtml(e){
+  const text=e.activity||e.mainActivity||e.dailyGoal||e.reflection||e.episode||'', n=(e.comments||[]).length;
+  return `<button class="entry-toggle" aria-expanded="${openEntryIds.has(String(e.id))}" onclick="toggleEntry(${e.id})">
+      <span class="entry-preview ${text?'':'empty'}">${text?esc(text.slice(0,160)):'（記録なし）'}</span>
+      ${n&&!e.isDraft?`<span class="entry-cmt-count">💬 ${n}</span>`:''}
+      <span class="entry-toggle-label"></span>
+    </button>`;
+}
 function renderEntryCard(e){
   const wx=WX[e.weather]||'';
-  const confirmed=e.confirmations&&e.confirmations.length>0;
+  const confirmed=confirmState(e,users).complete;
   // 下書きは確認・コメントの対象外
   const confirmHTML=e.isDraft?'':buildConfirmSection(e);
   const commentsHTML=e.isDraft?'':buildCommentsSection(e);
@@ -3317,7 +3282,6 @@ function renderEntryCard(e){
       <div class="rfv ${val?'':'empty'}">${val?esc(val):'（記録なし）'}</div>
     </div>`;
 
-const canPrint = isAdmin(currentUser) || e.staff === currentUser.name;
 const staffUser = users.find(us=>us.name===e.staff);
 const staffHB = staffUser?.homeroom?'<span class="homeroom-badge">担任</span>':'';
 const adminActions = `
@@ -3332,7 +3296,7 @@ const adminActions = `
         : ''}
 `;
   return `
-  <div class="entry-card ${confirmed?'':'unconfirmed'}" id="card-${e.id}">
+  <div class="entry-card ${confirmed?'':'unconfirmed'} ${openEntryIds.has(String(e.id))?'':'folded'}" id="card-${e.id}">
     <div class="entry-card-header">
       <div style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" class="echeck" data-id="${e.id}" onchange="updateSelUI()" style="width:auto;margin:0;cursor:pointer;">
@@ -3342,7 +3306,7 @@ const adminActions = `
           <span class="badge badge-sage">${e.staff}${staffHB}</span>
           <span class="badge badge-year">${e.fiscalYear}年度</span>
           <span>${wx} ${e.weather}</span>
-          ${e.isDraft?'':confirmed?`<span class="badge badge-confirm">✓ 確認済み</span>`:`<span class="badge badge-pending">未確認</span>`}
+          ${e.isDraft?'':confirmPillsHtml(e)}
           ${e.staff===currentUser.name && (e.comments||[]).length>((e.commentReadBy||{})[currentUser.id]||0)?`<button class="badge" style="background:var(--confirm);color:white;border:none;cursor:pointer;" onclick="markCommentRead(${e.id})">💬 新着コメントを確認する</button>`:''}
         </div>
       </div>
@@ -3351,6 +3315,7 @@ const adminActions = `
         ${adminActions}
       </div>
     </div>
+    ${entryToggleHtml(e)}
     <div class="entry-body">
       ${e.weeklyGoal?`<div class="weekly-goal"><div class="wg-label">🎯 週のねらい</div>${esc(e.weeklyGoal)}</div>`:''}
       <div class="report-grid">
@@ -3372,12 +3337,40 @@ const adminActions = `
 // ==================================================
 // CONFIRMATION
 // ==================================================
-function buildConfirmBtn(e){
-  const myConf=e.confirmations&&e.confirmations.find(c=>c.userId===currentUser.id);
-  if(myConf){
-    return `<button class="btn-confirmed" onclick="confirmEntry(${e.id})" title="タップで確認を取り消す">✓ ${ROLE_LABEL[currentUser.role]}確認済み</button>`;
+// 園長・副園長・顧問それぞれの確認を取り出す。完了は園長と副園長の両方（顧問は条件に含めない）
+function confirmState(entry,userList){
+  const confs=entry.confirmations||[];
+  const roleOf=c=>c.role||userList.find(u=>u.id===c.userId)?.role;
+  const find=role=>confs.find(c=>roleOf(c)===role)||null;
+  const s={principal:find('principal'),vice_principal:find('vice_principal'),advisor:find('advisor')};
+  s.complete=!!(s.principal&&s.vice_principal);
+  return s;
+}
+function matchesConfirmFilter(entry,userList,value){
+  if(!value) return true;
+  if(entry.isDraft) return false; // 下書きは確認の対象外
+  const s=confirmState(entry,userList);
+  switch(value){
+    case 'no_principal': return !s.principal;
+    case 'no_vice':      return !s.vice_principal;
+    case 'both':         return s.complete;
+    case 'none':         return !s.principal&&!s.vice_principal;
+    default:             return true;
   }
-  return `<button class="btn-confirm" onclick="confirmEntry(${e.id})">✔ 確認する</button>`;
+}
+function confirmPillsHtml(e){
+  const s=confirmState(e,users);
+  return ['principal','vice_principal','advisor']
+    .filter(r=>r!=='advisor'||s.advisor)
+    .map(r=>s[r]?`<span class="confirm-pill done">${ROLE_LABEL[r]} ✓ ${fmtDt(s[r].confirmedAt)}</span>`
+                :`<span class="confirm-pill">${ROLE_LABEL[r]} 未確認</span>`).join('');
+}
+function buildConfirmBtn(e){
+  const mine=(e.confirmations||[]).some(c=>c.userId===currentUser.id);
+  const role=ROLE_LABEL[currentUser.role];
+  return mine
+    ?`<button class="btn-confirmed" onclick="confirmEntry(${e.id})" title="タップで確認を取り消す">✓ ${role}確認済み</button>`
+    :`<button class="btn-confirm" onclick="confirmEntry(${e.id})">✔ ${role}として確認</button>`;
 }
 
 function buildConfirmSection(e){
@@ -3396,36 +3389,29 @@ function buildConfirmSection(e){
   </div>`;
 }
 
+// 確認の一覧に自分の分だけを加える（add=true）・取り除く（add=false）
+function applyConfirmation(confs,user,add,nowIso){
+  const list=confs||[];
+  if(!add) return list.filter(c=>c.userId!==user.id);
+  if(list.some(c=>c.userId===user.id)) return list;
+  return [...list,{userId:user.id,userName:user.name,role:user.role,confirmedAt:nowIso}];
+}
+
 async function confirmEntry(eid){
   const e=entries.find(x=>x.id===eid);
   if(!e||!isAdmin(currentUser))return;
-  const already=(e.confirmations||[]).find(c=>c.userId===currentUser.id);
-  if(already){
-    // 自分の確認を取り消す
-    if(!confirm('自分の確認を取り消しますか？'))return;
-    const newConf=(e.confirmations||[]).filter(c=>c.userId!==currentUser.id);
-    try{
-      await fsUpdateField(COLL_ENTRIES,String(eid),'confirmations',newConf);
-      touchSync('entries');
-      // ローカルを即時更新して画面に反映
-      e.confirmations=newConf;
-      saveLocal();
-      refreshCommentLists(entries);
-      renderEntries();
-      showToast('↩️ 確認を取り消しました');
-    }catch(err){showToast('⚠️ エラー: '+err.message);}
-    return;
-  }
-  // 確認追加
-  const newConf=[...(e.confirmations||[]),{userId:currentUser.id,userName:currentUser.name,role:currentUser.role,confirmedAt:new Date().toISOString()}];
+  const add=!(e.confirmations||[]).some(c=>c.userId===currentUser.id);
+  if(!add&&!confirm('自分の確認を取り消しますか？'))return;
+  const user=currentUser, now=new Date().toISOString();
   try{
-    await fsUpdateField(COLL_ENTRIES,String(eid),'confirmations',newConf);
+    const saved=await fsUpdateLatest(COLL_ENTRIES,String(eid),'confirmations',c=>applyConfirmation(c,user,add,now));
     touchSync('entries');
-    // ローカルを即時更新して画面に反映
-    e.confirmations=newConf;
+    // 待っている間に同期で entries が差し替わることがあるため、探し直して反映する
+    const cur=entries.find(x=>x.id===eid);
+    if(cur) cur.confirmations=saved;
     saveLocal();
     renderEntries();
-    showToast('✅ 確認しました');
+    showToast(add?'✅ 確認しました':'↩️ 確認を取り消しました');
   }catch(err){showToast('⚠️ エラー: '+err.message);}
 }
 
@@ -3493,17 +3479,22 @@ async function addComment(eid){
   if(!text){showToast('コメントを入力してください');return;}
   const e=entries.find(x=>x.id===eid);
   if(!e)return;
-  const newComments=[...(e.comments||[]),{id:Date.now(),userId:currentUser.id,userName:currentUser.name,role:currentUser.role,text,createdAt:new Date().toISOString()}];
+  const comment={id:Date.now(),userId:currentUser.id,userName:currentUser.name,role:currentUser.role,text,createdAt:new Date().toISOString()};
   inp.value='';
   try{
-    await fsUpdateField(COLL_ENTRIES,String(eid),'comments',newComments);
+    const saved=await fsUpdateLatest(COLL_ENTRIES,String(eid),'comments',c=>[...(c||[]),comment]);
     touchSync('entries');
     // ローカルを即時更新してコメント欄のみ再描画（入力欄は破壊しない）
-    e.comments=newComments;
+    const cur=entries.find(x=>x.id===eid);
+    if(cur) cur.comments=saved;
     saveLocal();
     refreshCommentLists(entries);
     showToast('💬 コメントを送信しました');
-  }catch(e2){showToast('⚠️ エラー: '+e2.message);}
+  }catch(e2){
+    const box=document.getElementById('cmt-input-'+eid);
+    if(box&&!box.value) box.value=text; // 書いた文章を失わせない
+    showToast('⚠️ エラー: '+e2.message);
+  }
 }
 
 // ==================================================
@@ -3631,20 +3622,15 @@ async function deleteEntry(id){
 // CHECKBOX / SELECT
 // ==================================================
 function toggleSelectAll(){
-  const allCard=document.getElementById('select-all');
-  const allTbl=document.getElementById('tbl-select-all');
-  const checked=(allCard?.checked||allTbl?.checked)||false;
+  const checked=!!document.getElementById('select-all')?.checked;
   document.querySelectorAll('.echeck').forEach(c=>c.checked=checked);
   updateSelUI();
 }
 function updateSelUI(){
   const checks=document.querySelectorAll('.echeck');
   const checked=document.querySelectorAll('.echeck:checked');
-  // カード・テーブル両方の全選択チェックボックスを同期
-  ['select-all','tbl-select-all'].forEach(id=>{
-    const el=document.getElementById(id);
-    if(el) el.checked=checks.length>0&&checked.length===checks.length;
-  });
+  const all=document.getElementById('select-all');
+  if(all) all.checked=checks.length>0&&checked.length===checks.length;
   const cnt=document.getElementById('selected-count');
   if(cnt) cnt.textContent=checked.length>0?`${checked.length}件選択中`:'';
   const pb=document.getElementById('print-btn');
@@ -3734,18 +3720,6 @@ async function toggleHomeroom(uid){
   }
 }
 
-function moveUserOrder(uid,dir){
-  const ordered=getOrderedUsers()||[...users];
-  const i=ordered.findIndex(u=>u.id===uid);
-  if(i===-1)return;
-  if(dir==='up'&&i===0)return;
-  if(dir==='down'&&i===ordered.length-1)return;
-  const j=dir==='up'?i-1:i+1;
-  [ordered[i],ordered[j]]=[ordered[j],ordered[i]];
-  saveLoginOrder(ordered.map(u=>u.id));
-  renderUsersTable();
-  renderLoginUsers();
-}
 
 async function saveUserName(uid){
   const inp=document.getElementById('dni-'+uid);
@@ -3913,19 +3887,6 @@ function dndTouchEnd(e){
   dnd.srcId=null;
 }
 
-async function changeRole(uid){
-  const u=users.find(x=>x.id===uid);
-  if(!u)return;
-  const sel=document.getElementById('role-sel-'+uid);
-  const newRole=sel.value;
-  if(newRole===u.role){showToast('役職は変わっていません');return;}
-  if(!confirm(`「${u.name}」の役職を「${ROLE_LABEL[u.role]}」→「${ROLE_LABEL[newRole]}」に変更しますか？`))return;
-  try{
-    await fsUpdateField(COLL_USERS,uid,'role',newRole);
-    touchSync('users');
-    showToast('✅ '+u.name+' の役職を「'+ROLE_LABEL[newRole]+'」に変更しました');
-  }catch(e){showToast('⚠️ エラー: '+e.message);}
-}
 
 async function addUser(){
   const name=document.getElementById('new-user-name').value.trim();
@@ -4114,10 +4075,10 @@ function printSelected(){
 // ==================================================
 function exportJSON(){
   if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
-  const data=JSON.stringify({entries,users,notices},null,2);
+  const data=JSON.stringify({entries,users,notices,dayoff},null,2);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));
-  a.download='hoiku-backup-'+new Date().toISOString().split('T')[0]+'.json';
+  a.download='hoiku-backup-'+localDateStr()+'.json';
   a.click();
   showToast('📥 バックアップをダウンロードしました');
 }
@@ -4131,13 +4092,16 @@ function importJSON(ev){
       if(d.entries) entries=d.entries;
       if(d.users) users=d.users;
       if(d.notices) notices=d.notices||[];
+      if(Array.isArray(d.dayoff)) dayoff=d.dayoff; // 以前のバックアップには含まれない
       // Firebaseへの書き込みを試みる
       try{
         const promises=[];
         if(d.entries) d.entries.forEach(en=>promises.push(fsSet(COLL_ENTRIES,String(en.id),en)));
         if(d.users) d.users.forEach(u=>promises.push(fsSet(COLL_USERS,u.id,u)));
         if(d.notices) d.notices.forEach(n=>promises.push(fsSet(COLL_NOTICES,String(n.id),n)));
+        if(Array.isArray(d.dayoff)) d.dayoff.forEach(o=>promises.push(fsSet(COLL_DAYOFF,o.id,o)));
         await Promise.all(promises);
+        if(Array.isArray(d.dayoff)) await touchSync('dayoff');
         showToast('✅ Firebaseにインポートしました（'+entries.length+'件）');
       }catch(fe){
         showToast('✅ インポート完了（'+entries.length+'件）※Firebase未接続のため画面のみ反映');
@@ -4155,13 +4119,6 @@ function importJSON(ev){
 function esc(s){if(!s)return '';return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
 let _toastTimer=null;
 function showToast(msg,duration){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');if(_toastTimer)clearTimeout(_toastTimer);_toastTimer=setTimeout(()=>{t.classList.remove('show');_toastTimer=null;},duration||2500);}
-
-document.addEventListener('click',e=>{
-  const sb=document.getElementById('sidebar');
-  if(window.innerWidth<768&&sb.classList.contains('open')&&!sb.contains(e.target)&&!e.target.classList.contains('menu-btn'))
-    sb.classList.remove('open');
-});
-
 
 
 // ==================================================
@@ -4230,193 +4187,344 @@ function updatePcAdminNav(){
 }
 
 // ==================================================
-// PC VIEW MODE (cards / table / weekly)
+// 記入状況の判定（画面には触れない）
 // ==================================================
-function setViewMode(mode){
-  viewMode=mode;
-  document.querySelectorAll('.view-mode-btn').forEach(b=>{
-    b.classList.toggle('active', b.dataset.mode===mode);
+// その年の祝日（日付→名称）。春分・秋分の計算式は1980〜2099年用
+function jpHolidays(year){
+  const h=new Map(), key=(m,d)=>`${year}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const dow=(m,d)=>new Date(Date.UTC(year,m-1,d)).getUTCDay();
+  const monday=(m,n)=>1+(8-dow(m,1))%7+(n-1)*7;
+  const equinox=base=>Math.floor(base+0.242194*(year-1980)-Math.floor((year-1980)/4));
+  [[1,1,'元日'],[1,monday(1,2),'成人の日'],[2,11,'建国記念の日'],[2,23,'天皇誕生日'],[3,equinox(20.8431),'春分の日'],
+   [4,29,'昭和の日'],[5,3,'憲法記念日'],[5,4,'みどりの日'],[5,5,'こどもの日'],[7,monday(7,3),'海の日'],[8,11,'山の日'],
+   [9,monday(9,3),'敬老の日'],[9,equinox(23.2488),'秋分の日'],[10,monday(10,2),'スポーツの日'],[11,3,'文化の日'],[11,23,'勤労感謝の日']
+  ].forEach(([m,d,name])=>h.set(key(m,d),name));
+  const next=(date,n)=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+  const base=[...h.keys()];
+  // 振替休日: 日曜の祝日の後、最初の祝日でない日
+  base.filter(d=>new Date(d).getUTCDay()===0).forEach(d=>{ let x=next(d,1); while(h.has(x)) x=next(x,1); h.set(x,'振替休日'); });
+  // 国民の休日: 前後を祝日に挟まれた平日
+  base.forEach(d=>{ const x=next(d,1); if(!h.has(x)&&base.includes(next(d,2))) h.set(x,'国民の休日'); });
+  return h;
+}
+const _holidayCache={};
+function holidayName(date){
+  const y=date.slice(0,4);
+  return (_holidayCache[y]??=jpHolidays(Number(y))).get(date)||'';
+}
+// お休みなら種類と名称、書くべき日なら null
+function offInfo(date,userId,offList){
+  const closed=offList.find(o=>o.type==='closed'&&o.from<=date&&date<=o.to);
+  if(closed) return {kind:'closed',label:closed.label||'休園日',id:closed.id};
+  const name=holidayName(date);
+  if(name) return {kind:'holiday',label:name};
+  const dow=new Date(date).getUTCDay();
+  if(dow===0||dow===6) return {kind:'weekend',label:dow?'土曜':'日曜'};
+  const leave=offList.find(o=>o.type==='leave'&&o.userId===userId&&o.date===date);
+  return leave?{kind:'leave',label:'お休み',id:leave.id}:null;
+}
+// 職員名 → {start: 最初の記録の日, days: 日付 → {kind,id}}
+function buildStatusIndex(list){
+  const index=new Map();
+  for(const e of list){
+    if(!e.staff||!e.date) continue;
+    let s=index.get(e.staff);
+    if(!s) index.set(e.staff,s={start:e.date,days:new Map()});
+    if(e.date<s.start) s.start=e.date;
+    if(s.days.get(e.date)?.kind!=='done') s.days.set(e.date,{kind:e.isDraft?'draft':'done',id:e.id});
+  }
+  return index;
+}
+function dayStatus(date,user,index,offList,today){
+  const s=index.get(user.name), rec=s?.days.get(date);
+  if(rec) return rec;
+  const off=offInfo(date,user.id,offList);
+  if(off) return {kind:'off',off};
+  return {kind:s&&date>=s.start&&date<today?'missing':''};
+}
+function statusTargets(userList,homeroomOnly){
+  return userList.filter(u=>!isAdmin(u)&&(!homeroomOnly||u.homeroom));
+}
+function monthDates(month){
+  const [y,m]=month.split('-').map(Number);
+  return Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},(_,i)=>`${month}-${String(i+1).padStart(2,'0')}`);
+}
+// 対象者が誰も書いていない過去の平日（休園日の登録漏れかもしれない日）
+function closedCandidates(month,targets,index,offList,today){
+  return monthDates(month).filter(d=>{
+    const kinds=targets.map(u=>dayStatus(d,u,index,offList,today).kind);
+    return kinds.includes('missing')&&!kinds.includes('done')&&!kinds.includes('draft');
   });
-  renderEntries();
 }
 
-function renderEntriesTable(filtered){
-  const isAdm=isAdmin(currentUser);
-  const rows=filtered.map(e=>{
-    const confirmed=e.confirmations&&e.confirmations.length>0;
-    const wx=WX[e.weather]||'';
-    const d=new Date(e.date);
-    const days=['日','月','火','水','木','金','土'];
-    return `<tr class="${confirmed?'confirmed':'unconfirmed'}">
-      <td style="text-align:center;"><input type="checkbox" class="echeck" data-id="${e.id}" onchange="updateSelUI()" style="width:auto;cursor:pointer;"></td>
-      <td class="td-date">${d.getMonth()+1}/${d.getDate()}<br><span style="font-size:11px;color:var(--warm-gray)">${days[d.getDay()]}</span>${e.isDraft?'<br>'+DRAFT_BADGE:''}</td>
-      <td class="td-staff"><span class="badge badge-sage">${e.staff}</span><br><span style="font-size:11px;color:var(--warm-gray)">${wx}${e.weather}</span></td>
-      <td><div class="cell-truncate">${esc(e.weeklyGoal)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.activity)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.support)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.reflection)||'—'}</div></td>
-      <td><div class="cell-truncate">${esc(e.episode)||'—'}</div></td>
-      <td class="td-actions">
-        ${e.isDraft ? DRAFT_BADGE : confirmed
-          ? `<span style="color:var(--green-dark);font-size:12px;font-weight:600;">✓ 確認済み</span>`
-          : (isAdm ? `<button class="btn-confirm btn-sm" onclick="confirmEntry(${e.id})">✔ 確認</button>` : '<span style="font-size:11px;color:var(--orange);">未確認</span>')}
-        ${e.staff === currentUser.name ? `<br><button class="btn-secondary btn-sm" style="margin-top:4px;" onclick="editEntry(${e.id})">✏️ 編集</button>` : ''}
-        ${canDeleteEntry(currentUser,e)?`<br><button class="btn-danger btn-sm" style="margin-top:4px;" onclick="deleteEntry(${e.id})">削除</button>`:''}
-      </td>
-    </tr>`;
-  }).join('');
+// ==================================================
+// 記入状況の画面
+// ==================================================
+const STATUS_MARK={done:'○',draft:'△',missing:'×',off:'休','':''};
+const STATUS_NAME={done:'提出済み',draft:'下書き',missing:'未記入',off:'お休み','':''};
+const STATUS_LEGEND='<div class="st-legend">'+['done','draft','missing','off'].map(k=>`<span><b class="st-${k}">${STATUS_MARK[k]}</b>${STATUS_NAME[k]}</span>`).join('')+'</div>';
+let statusMonth='';      // 表示中の月 YYYY-MM（空なら今月）
+let statusUserId=null;   // 管理者がカレンダーで見ている職員
+let statusHomeroomOnly=false; // 一覧を担任だけに絞る
+let statusBusy=false;    // お休みの保存中（二度押し防止）
+let statusDrill=false;   // 記入状況から1日分だけの記録一覧を開いている間 true
 
-  return `<div class="entry-table-wrap">
-    <table class="entry-table">
-      <thead><tr>
-        <th style="width:36px;"><input type="checkbox" id="tbl-select-all" onchange="toggleSelectAll()" style="width:auto;cursor:pointer;"></th>
-        <th>日付</th><th>職員・天気</th><th>週のねらい</th>
-        <th>活動内容</th><th>保育者援助・気づき</th>
-        <th>振り返り</th><th>エピソード</th><th>確認</th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
+function statusMonthNav(month){
+  const [y,m]=month.split('-');
+  return `<div class="st-month"><button class="btn-secondary btn-sm" data-act="month" data-n="-1" aria-label="前の月">◀</button>
+    <strong>${y}年${Number(m)}月</strong>
+    <button class="btn-secondary btn-sm" data-act="month" data-n="1" aria-label="次の月">▶</button></div>`;
+}
+// readOnly: 管理者が職員のカレンダーを見る時。入力や下書きは開けない
+function statusCalendarHtml(user,month,readOnly){
+  const index=buildStatusIndex(entries), today=localDateStr();
+  const days=monthDates(month).map(d=>({d,...dayStatus(d,user,index,dayoff,today)}));
+  const count=k=>days.filter(x=>x.kind===k).length;
+  const cells=days.map(x=>{
+    const canWrite=!readOnly&&(x.kind==='missing'||x.kind===''&&x.d===today);
+    const act=x.kind==='done'?'open':x.kind==='draft'?(readOnly?'draftinfo':'draft'):canWrite?'write':'';
+    const mark=x.off?.kind==='holiday'?'祝':STATUS_MARK[x.kind];
+    const tag=act?'button':'div';
+    const label=x.off?x.off.label:STATUS_NAME[x.kind];
+    return `<${tag} class="st-day st-${x.kind||'none'}${x.d===today?' today':''}" data-act="${act}" data-date="${x.d}" data-user="${user.id}" title="${esc(label)}">${Number(x.d.slice(8))}<i>${mark}</i></${tag}>`;
+  }).join('');
+  const lead=new Date(month+'-01').getUTCDay();
+  return `<div class="st-card">
+    ${readOnly?`<div class="st-who"><button class="btn-secondary btn-sm" data-act="back">◀ 一覧へ戻る</button><strong>${esc(user.name)}</strong></div>`:''}
+    ${statusMonthNav(month)}
+    ${index.has(user.name)
+      ?`<div class="st-sum"><div class="st-missing">未記入<strong>${count('missing')}</strong>日</div><div class="st-draft">下書き<strong>${count('draft')}</strong>日</div></div>`
+      :'<div class="st-empty">まだ記録がありません</div>'}
+    <div class="st-cal">${['日','月','火','水','木','金','土'].map(w=>`<div class="st-w">${w}</div>`).join('')}${'<div></div>'.repeat(lead)}${cells}</div>
+    ${index.has(user.name)?STATUS_LEGEND:''}
   </div>`;
 }
-
-function renderEntriesWeekly(filtered){
-  if(!filtered.length) return '';
-  const isAdm=isAdmin(currentUser);
-  // Show up to 7 most recent entries side by side
-  const days=filtered.slice(0,7);
-  const labels=[
-    '今日のねらい','活動内容',
-    '保育者の援助・配慮・気づき','主な活動・設定保育',
-    '欠席・早退・遅刻','保護者との連絡',
-    '振り返り','エピソード','確認状況'
-  ];
-  const fields=['dailyGoal','activity','support','mainActivity','absence','guardian','reflection','episode'];
-
-  const headerCells=days.map(e=>{
-    const d=new Date(e.date);
-    const dow=['日','月','火','水','木','金','土'][d.getDay()];
-    const wx=WX[e.weather]||'';
-    return `<div class="multiday-day" id="mday-${e.id}">
-      <div class="multiday-day-header">
-        <div class="multiday-day-date">${d.getMonth()+1}月${d.getDate()}日（${dow}）${e.isDraft?' '+DRAFT_BADGE:''}</div>
-        <div class="multiday-day-meta">${e.staff} ${wx}${e.weather}</div>
-      </div>`;
+function statusDateLabel(date){
+  return `${Number(date.slice(5,7))}月${Number(date.slice(8))}日（${'日月火水木金土'[new Date(date).getUTCDay()]}）`;
+}
+// 管理者の一覧（行=職員、列=日付）
+function statusTableHtml(month,homeroomOnly){
+  if(!isAdmin(currentUser)) return '';
+  const index=buildStatusIndex(entries), today=localDateStr(), dates=monthDates(month);
+  const all=statusTargets(getOrderedUsers()||users,false);
+  const candidates=closedCandidates(month,all,index,dayoff,today);
+  const head=dates.map(d=>{
+    const off=offInfo(d,'',dayoff);
+    const w=off?.kind==='holiday'?'祝':off?.kind==='closed'?'休':'日月火水木金土'[new Date(d).getUTCDay()];
+    return `<th class="${off?'off':''}${d===today?' today':''}" title="${off?esc(off.label):''}">${Number(d.slice(8))}<br>${w}</th>`;
   }).join('');
-
-  const dataCells=fields.map((f,i)=>{
-    const labelCell=`<div class="multiday-label-cell">${labels[i]}</div>`;
-    const valueCells=days.map(e=>{
-      const v=e[f];
-      return `<div class="multiday-cell ${v?'':'empty'}">${v?esc(v):'—'}</div>`;
+  const rows=statusTargets(all,homeroomOnly).map(u=>{
+    let missing=0;
+    const cells=dates.map(d=>{
+      const s=dayStatus(d,u,index,dayoff,today);
+      if(s.kind==='missing') missing++;
+      const act=s.kind==='missing'?'leave':s.off?.kind==='leave'?'unleave':s.kind==='draft'?'draftinfo':s.kind==='done'?'open':'';
+      if(!act) return `<td class="st-plain">${STATUS_MARK[s.kind]}</td>`;
+      const name=`${u.name} ${statusDateLabel(d)} ${STATUS_NAME[s.kind]}`;
+      return `<td><button class="st-${s.kind}" data-act="${act}" data-user="${u.id}" data-date="${d}" title="${esc(name).replace(/"/g,'&quot;')}">${STATUS_MARK[s.kind]}</button></td>`;
     }).join('');
-    return {labelCell, valueCells};
-  });
-
-  // Confirmations row
-  const confirmLabel=`<div class="multiday-label-cell">確認状況</div>`;
-  const confirmCells=days.map(e=>{
-    const confs=e.confirmations||[];
-    const confirmed=confs.length>0;
-    return `<div class="multiday-confirm">
-      ${e.isDraft?DRAFT_BADGE:confs.map(c=>`<span class="multiday-confirm-item">✓ ${c.userName}</span>`).join('')||'<span style="color:var(--border);font-size:11px;">未確認</span>'}
-      ${isAdm&&!confirmed&&!e.isDraft?`<button class="btn-confirm btn-sm" style="font-size:10px;padding:4px 8px;margin-top:4px;" onclick="confirmEntry(${e.id})">✔ 確認</button>`:''}
-    </div>`;
+    const total=index.has(u.name)?`<td class="st-total${missing?' bad':''}">${missing}日</td>`:'<td class="st-total none">記録なし</td>';
+    return `<tr data-row="${u.id}"><td class="st-name"><button data-act="person" data-user="${u.id}">${esc(u.name)}</button>${hoomroomBadge(u)}</td>${cells}${total}</tr>`;
   }).join('');
-
-  // Build columns
-  const dayColumns=days.map((e,di)=>{
-    const d=new Date(e.date);
-    const dow=['日','月','火','水','木','金','土'][d.getDay()];
-    const wx=WX[e.weather]||'';
-    return `<div class="multiday-day">
-      <div class="multiday-day-header">
-        <div class="multiday-day-date">${d.getMonth()+1}月${d.getDate()}日（${dow}）${e.isDraft?' '+DRAFT_BADGE:''}</div>
-        <div class="multiday-day-meta">${e.staff} ${wx}${e.weather}</div>
+  return `<div class="st-panel">
+    <div class="st-bar">${statusMonthNav(month)}
+      <div class="st-tools">
+        <button class="btn-secondary btn-sm${homeroomOnly?'':' on'}" data-act="scope" data-n="all">全員</button>
+        <button class="btn-secondary btn-sm${homeroomOnly?' on':''}" data-act="scope" data-n="homeroom">担任のみ</button>
+        <button class="btn-secondary btn-sm" data-act="closed">🏖 休園日の登録</button>
       </div>
-      ${fields.map(f=>{
-        const v=e[f];
-        return `<div class="multiday-cell ${v?'':'empty'}">${v?esc(v):'—'}</div>`;
-      }).join('')}
-      ${confirmCells.split('</div>').filter((s,i)=>i<days.length).join('</div>')}
-    </div>`;
-  });
-
-  // Actually build it properly
-  const colsHtml=days.map(e=>{
-    const d=new Date(e.date);
-    const dow=['日','月','火','水','木','金','土'][d.getDay()];
-    const wx=WX[e.weather]||'';
-    const confs=e.confirmations||[];
-    return `<div class="multiday-day">
-      <div class="multiday-day-header">
-        <div class="multiday-day-date">${d.getMonth()+1}月${d.getDate()}日（${dow}）${e.isDraft?' '+DRAFT_BADGE:''}</div>
-        <div class="multiday-day-meta">${e.staff} ${wx}${e.weather}</div>
-      </div>
-      ${fields.map(f=>{const v=e[f];return `<div class="multiday-cell ${v?'':'empty'}">${v?esc(v):'—'}</div>`;}).join('')}
-      <div class="multiday-confirm">
-        ${e.isDraft?DRAFT_BADGE:confs.map(c=>`<span class="multiday-confirm-item">✓ ${c.userName}</span>`).join('')||'<span style="color:var(--border);font-size:11px;">未確認</span>'}
-        ${isAdm&&!confs.length&&!e.isDraft?`<button class="btn-confirm btn-sm" style="font-size:10px;padding:4px 8px;margin-top:4px;" onclick="confirmEntry(${e.id})">✔ 確認</button>`:''}
-      </div>
-    </div>`;
-  }).join('');
-
-  const labelsHtml=`<div class="multiday-labels">
-    <div class="multiday-label-cell header">項目</div>
-    ${fields.map((f,i)=>`<div class="multiday-label-cell">${labels[i]}</div>`).join('')}
-    <div class="multiday-label-cell">確認状況</div>
+    </div>
+    ${candidates.length?`<div class="st-ask"><p>次の日は誰も書いていません。休園日ですか？</p>${candidates.map(d=>`<button class="btn-secondary btn-sm" data-act="closeday" data-date="${d}">${statusDateLabel(d)}を休園日にする</button>`).join('')}</div>`:''}
+    <div class="st-wrap"><table class="st-table"><thead><tr><th class="st-name">先生</th>${head}<th>未記入</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${STATUS_LEGEND}
+    <p class="st-help">× を押すと「休」になり、「休」を押すと戻ります。○ を押すと日誌、先生の名前を押すとカレンダーが開きます。</p>
   </div>`;
-
-  return `<div class="multiday-wrap"><div class="multiday-grid">${labelsHtml}${colsHtml}</div></div>`;
+}
+function renderClosedList(){
+  const list=dayoff.filter(o=>o.type==='closed').sort((a,b)=>b.from.localeCompare(a.from));
+  document.getElementById('closed-list').innerHTML=list.length?list.map(o=>`<div class="closed-item"><span><strong>${esc(o.label)}</strong><br>${fmtDate(o.from)}${o.to!==o.from?' 〜 '+fmtDate(o.to):''}</span>
+    <button class="btn-danger btn-sm" onclick="deleteClosed('${o.id}')">削除</button></div>`).join(''):'<p class="st-help">登録された休園日はありません</p>';
+}
+function openClosedModal(){
+  if(!isAdmin(currentUser)) return;
+  ['closed-from','closed-to','closed-label'].forEach(id=>{document.getElementById(id).value='';});
+  renderClosedList();
+  document.getElementById('closed-modal').style.display='flex';
+}
+function closeClosedModal(){ document.getElementById('closed-modal').style.display='none'; }
+// お休みの保存・取消を1つずつ行い、終わったら表示し直す
+async function runDayoff(task,message){
+  if(statusBusy) return false;
+  statusBusy=true;
+  try{
+    const ok=await task();
+    if(ok) showToast(message);
+    return ok;
+  }finally{
+    statusBusy=false;
+    if(currentView==='status') renderStatusView();
+  }
+}
+async function submitClosed(){
+  const v=id=>document.getElementById(id).value;
+  const ok=await runDayoff(()=>addClosed(v('closed-from'),v('closed-to')||v('closed-from'),v('closed-label')),'🏖 休園日を登録しました');
+  if(ok) openClosedModal();
+}
+async function deleteClosed(id){
+  const o=dayoff.find(x=>x.id===id);
+  if(!o||!confirm(`「${o.label}」の登録を削除しますか？`)) return;
+  if(await runDayoff(()=>removeDayoff(id),'休園日の登録を削除しました')) renderClosedList();
+}
+function renderStatusView(){
+  const box=document.getElementById('view-status');
+  if(!box||!currentUser) return;
+  const month=statusMonth||localDateStr().slice(0,7);
+  const user=isAdmin(currentUser)?users.find(u=>u.id===statusUserId):currentUser;
+  const left=box.querySelector('.st-wrap')?.scrollLeft||0;
+  box.innerHTML=user?statusCalendarHtml(user,month,isAdmin(currentUser)):statusTableHtml(month,statusHomeroomOnly);
+  const wrap=box.querySelector('.st-wrap');
+  if(wrap) wrap.scrollLeft=left;
+}
+function onStatusClick(ev){
+  const b=ev.target.closest('[data-act]');
+  if(!b) return;
+  const {act,date}=b.dataset;
+  const user=users.find(u=>u.id===b.dataset.user);
+  if(act==='month'){
+    const [y,m]=(statusMonth||localDateStr().slice(0,7)).split('-').map(Number);
+    statusMonth=localDateStr(new Date(y,m-1+Number(b.dataset.n),1)).slice(0,7);
+    renderStatusView();
+  }
+  else if(act==='back'){ statusUserId=null; renderStatusView(); }
+  else if(act==='scope'){ statusHomeroomOnly=b.dataset.n==='homeroom'; renderStatusView(); }
+  else if(act==='person'){ statusUserId=user?.id||null; renderStatusView(); window.scrollTo(0,0); }
+  else if(act==='closed') openClosedModal();
+  else if(act==='closeday') runDayoff(()=>addClosed(date,date,''),`🏖 ${statusDateLabel(date)}を休園日にしました`);
+  else if(act==='leave'&&user) runDayoff(()=>addLeave(user.id,date),`${user.name} ${statusDateLabel(date)}をお休みにしました`);
+  else if(act==='unleave'&&user) runDayoff(()=>removeDayoff(`leave_${user.id}_${date}`),`${user.name} ${statusDateLabel(date)}のお休みを取り消しました`);
+  else if(act==='write') openInputFor(date);
+  else if(act==='draft'){
+    const e=entries.find(x=>x.staff===currentUser.name&&x.date===date&&x.isDraft);
+    if(e&&confirmDiscardInput()) editEntry(e.id);
+  }
+  else if(act==='draftinfo') showToast('📝 下書きがあります（中身は本人だけが見られます）');
+  else if(act==='open'&&user) openEntryFor(user.name,date);
+}
+const INPUT_FIELDS={'input-weekly-goal':'weeklyGoal','input-daily-goal':'dailyGoal','input-activity':'activity','input-support':'support',
+  'input-main-activity':'mainActivity','input-absence':'absence','input-guardian':'guardian','input-reflection':'reflection','input-episode':'episode'};
+// 入力欄に、まだ保存していない文章があるか
+function hasUnsavedInput(){
+  const text=id=>document.getElementById(id).value||'';
+  const ids=Object.keys(INPUT_FIELDS);
+  if(!ids.some(id=>text(id).trim())) return false;
+  const saved=entries.find(e=>e.staff===currentUser.name&&e.date===document.getElementById('input-date').value);
+  return !saved||ids.some(id=>text(id)!==(saved[INPUT_FIELDS[id]]||''));
+}
+function confirmDiscardInput(){
+  return !hasUnsavedInput()||confirm('入力中の内容があります。消して別の日を開きますか？');
+}
+function openInputFor(date){
+  const el=document.getElementById('input-date');
+  if(el.value!==date){
+    if(!confirmDiscardInput()) return;
+    clearInputForm();
+    el.value=date;
+    updateWeekday();
+  }
+  showView('input');
+}
+function openEntryFor(staff,date){
+  clearFilters();
+  const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v; };
+  if(isAdmin(currentUser)){ populateStaffSearchSelect(); set('filter-staff-search',staff); }
+  set('filter-date-from',date);
+  set('filter-date-to',date);
+  statusDrill=true;
+  // 見たい1日を選んで来ているので、最初から全文を開いておく
+  entries.filter(e=>e.staff===staff&&e.date===date).forEach(e=>openEntryIds.add(String(e.id)));
+  showView('entries');
 }
 
-
+// ==================================================
+// お休みの登録（管理者のみ）
+// ==================================================
+async function saveDayoff(rec){
+  if(!isAdmin(currentUser)) return false;
+  try{ await fsSet(COLL_DAYOFF,rec.id,rec); }
+  catch(e){ showToast('⚠️ お休みを保存できませんでした。もう一度お試しください'); return false; }
+  dayoff=[...dayoff.filter(o=>o.id!==rec.id),rec];
+  saveLocal();
+  await touchSync('dayoff');
+  return true;
+}
+function addLeave(userId,date){
+  return saveDayoff({id:`leave_${userId}_${date}`,type:'leave',userId,date});
+}
+async function addClosed(from,to,label){
+  if(!from||!to){showToast('⚠️ 開始日と終了日を選んでください');return false;}
+  if(from>to){showToast('⚠️ 期間の指定が逆です');return false;}
+  return saveDayoff({id:'closed_'+Date.now(),type:'closed',from,to,label:label.trim()||'休園日'});
+}
+async function removeDayoff(id){
+  if(!isAdmin(currentUser)) return false;
+  try{ await fsDelete(COLL_DAYOFF,id); }
+  catch(e){ showToast('⚠️ お休みを取り消せませんでした。もう一度お試しください'); return false; }
+  dayoff=dayoff.filter(o=>o.id!==id);
+  saveLocal();
+  await touchSync('dayoff');
+  return true;
+}
 
 // ==================================================
-// POLLING（15秒ごとに自動同期）
+// POLLING（30秒ごとに自動同期）
 // ==================================================
 async function pollData(){
   try{
     // ① _sync ドキュメントのみ取得（1 read）
     const syncDoc = await fsGet(COLL_CONFIG,'_sync');
 
-    let needEntries, needNotices, needHomediary, needUsers, needOrder;
+    let needEntries, needNotices, needHomediary, needUsers, needOrder, needDayoff;
     if(!syncDoc){
       // _sync が未存在（初回デプロイ直後）→ 全コレクションを取得
-      needEntries = needNotices = needHomediary = needUsers = needOrder = true;
+      needEntries = needNotices = needHomediary = needUsers = needOrder = needDayoff = true;
     } else {
       needEntries   = (syncDoc.entries   ||0) > (localSyncMeta.entries   ||0);
       needNotices   = (syncDoc.notices   ||0) > (localSyncMeta.notices   ||0);
       needHomediary = (syncDoc.homediary ||0) > (localSyncMeta.homediary ||0);
       needUsers     = (syncDoc.users     ||0) > (localSyncMeta.users     ||0);
       needOrder     = (syncDoc.loginOrder||0) > (localSyncMeta.loginOrder||0);
+      needDayoff    = (syncDoc.dayoff    ||0) > (localSyncMeta.dayoff    ||0);
     }
 
     // ② 変更なしなら何もしない（通常の状態 → Firestore追加読み取りゼロ）
-    if(!needEntries && !needNotices && !needHomediary && !needUsers && !needOrder) return;
+    if(!needEntries && !needNotices && !needHomediary && !needUsers && !needOrder && !needDayoff) return;
 
     // ③ 変更のあるコレクションのキャッシュだけ削除して取得
     if(needEntries)   localStorage.removeItem('cache_h_entries');
     if(needNotices)   localStorage.removeItem('cache_h_notices');
     if(needHomediary) localStorage.removeItem('cache_homediary');
 
-    const [nu,ne,nn,nh,orderDoc] = await Promise.all([
+    const [nu,ne,nn,nh,orderDoc,nd] = await Promise.all([
       needUsers     ? fetchUsers()     : Promise.resolve(null),
       needEntries   ? fetchEntries()   : Promise.resolve(null),
       needNotices   ? fetchNotices()   : Promise.resolve(null),
       needHomediary ? fetchHomeDiary() : Promise.resolve(null),
       needOrder     ? fsGet(COLL_CONFIG,'loginOrder') : Promise.resolve(null),
+      needDayoff    ? fetchDayoff()    : Promise.resolve(null),
     ]);
 
     // ④ localSyncMeta を更新
     if(syncDoc){
-      if(needEntries)   localSyncMeta.entries   = syncDoc.entries;
+      if(ne)            localSyncMeta.entries   = syncDoc.entries; // 取得に失敗したら次回やり直す
       if(needNotices)   localSyncMeta.notices   = syncDoc.notices;
       if(needHomediary) localSyncMeta.homediary = syncDoc.homediary;
       if(needUsers)     localSyncMeta.users     = syncDoc.users;
       if(needOrder)     localSyncMeta.loginOrder= syncDoc.loginOrder;
+      if(nd)            localSyncMeta.dayoff    = syncDoc.dayoff;
       try{ localStorage.setItem('ls_syncMeta', JSON.stringify(localSyncMeta)); }catch(e){}
     }
 
+    if(nd){ dayoff=nd; saveLocal(); }
     // ⑤ 以下は既存の同期ロジック（null チェック追加）
     // 並び順を同期（他端末で変更された場合に反映）
     if(orderDoc&&Array.isArray(orderDoc.order)){
@@ -4489,6 +4597,7 @@ async function pollData(){
         if(currentView==='homediary') renderHomeDiaryList();
       }
     }
+    if(currentView==='status'&&(needEntries||needDayoff||needUsers)) renderStatusView();
   }catch(e){ console.warn('poll error:',e); }
 }
 function startListeners(){
@@ -4502,6 +4611,7 @@ function startListeners(){
   if(isAdmin(currentUser)) populateStaffSearchSelect();
   // Firebaseと非同期同期（失敗してもOK）
   pollData().then(()=>{
+    if(!currentUser) return;
     renderYearTree();
     renderYearTabs();
     if(currentView==='entries'){
@@ -4521,7 +4631,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261002-002';
+const APP_VERSION = '20261227-001'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
@@ -4858,6 +4968,7 @@ async function markCommentRead(eid){
   if(!e) return;
   const newMap={...(e.commentReadBy||{}), [currentUser.id]:(e.comments||[]).length};
   e.commentReadBy=newMap;
+  openEntryIds.add(String(eid)); // たたんだままだとコメントが見えないため開く
   saveLocal();
   renderEntries();
   try{
@@ -5044,8 +5155,8 @@ function openExcelModal(){
   if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
   const today=new Date();
   const firstDay=new Date(today.getFullYear(),today.getMonth(),1);
-  document.getElementById('excel-date-from').value=firstDay.toISOString().split('T')[0];
-  document.getElementById('excel-date-to').value=today.toISOString().split('T')[0];
+  document.getElementById('excel-date-from').value=localDateStr(firstDay);
+  document.getElementById('excel-date-to').value=localDateStr(today);
   
   const list=document.getElementById('excel-staff-list');
   list.innerHTML=users.map(u=>`
@@ -5101,7 +5212,7 @@ function downloadExcel(){
 }
 function buildExcelData(list){
   const sorted=[...list].sort((a,b)=>a.date.localeCompare(b.date));
-  const roleMap={principal:'園長',vice:'副園長',head_teacher:'主任',asst_head:'副主任',senior:'年長',middle:'年中',junior:'年少',sesame:'未満児',staff:'一般',free:'フリー'};
+  const roleMap={principal:'園長',advisor:'顧問',vice_principal:'副園長',part_time:'アルバイト',head_teacher:'主任',asst_head:'副主任',senior:'年長',middle:'年中',junior:'年少',sesame:'未満児',staff:'一般',free:'フリー'};
   const getAge=name=>{
     const u=users.find(u=>u.name===name);
     return u?(roleMap[u.role]||u.role||''):'';
@@ -5109,7 +5220,7 @@ function buildExcelData(list){
   const fmtConf=arr=>{
     if(!Array.isArray(arr)||arr.length===0)return '';
     return arr.map(c=>{
-      const n=c.name||c.staff||c;
+      const n=c.userName||c.name||c.staff||'';
       const t=c.time||c.confirmedAt;
       return t?`${n}(${new Date(t).toLocaleString('ja-JP')})`:n;
     }).join(' / ');
@@ -5117,7 +5228,7 @@ function buildExcelData(list){
   const fmtCom=arr=>{
     if(!Array.isArray(arr)||arr.length===0)return '';
     return arr.map(c=>{
-      const n=c.name||c.staff||'';
+      const n=c.userName||c.name||c.staff||'';
       const t=c.text||c.comment||c.content||'';
       const ts=c.time||c.commentedAt||c.createdAt;
       const tstr=ts?`[${new Date(ts).toLocaleString('ja-JP')}] `:'';
@@ -5145,7 +5256,6 @@ function setExcelColWidths(ws){
 let homeDiaryEntries = [];
 const HD_TIMES_SPLIT  = ['14:30'];
 const HD_TIMES_MERGED = ['15:30'];
-const HD_TIMES = [...HD_TIMES_SPLIT, ...HD_TIMES_MERGED];
 
 function hdInitActivityTable() {
   const tbody = document.getElementById('hd-activity-body');
@@ -5591,7 +5701,6 @@ function _getPrintCSS(){
   return css;
 }
 async function _savePDF(innerHTML,filename){
-  if(typeof html2pdf==='undefined'){showToast('⚠️ PDFライブラリ読込中。再度お試しください');return;}
   if(typeof html2canvas==='undefined'||typeof window.jspdf==='undefined'){showToast('⚠️ PDFライブラリ読込中。再度お試しください');return;}
   showToast('📄 PDF生成中…');
 
@@ -5768,6 +5877,24 @@ init();
 </script>
 
 <!-- Excel ダウンロード モーダル -->
+<div id="closed-modal" class="excel-modal-overlay" style="display:none;" onclick="if(event.target===this)closeClosedModal()">
+  <div class="excel-modal">
+    <div class="excel-modal-header">
+      <h3>🏖 休園日の登録</h3>
+      <button class="excel-modal-close" onclick="closeClosedModal()" aria-label="閉じる">×</button>
+    </div>
+    <div class="excel-modal-body">
+      <p class="st-help">土日と祝日は自動でお休みになります。1日だけの時は終了日を空けておけます。</p>
+      <div class="closed-form">
+        <div class="field-group"><label class="field-label" for="closed-from">開始日</label><input type="date" id="closed-from"></div>
+        <div class="field-group"><label class="field-label" for="closed-to">終了日</label><input type="date" id="closed-to"></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="closed-label">名称（例：夏休み）</label><input type="text" id="closed-label" maxlength="30"></div>
+      <button class="btn-primary full" style="margin:12px 0 18px;" onclick="submitClosed()">登録する</button>
+      <div id="closed-list"></div>
+    </div>
+  </div>
+</div>
 <div id="excel-modal" class="excel-modal-overlay" style="display:none;" onclick="if(event.target===this)closeExcelModal()">
   <div class="excel-modal">
     <div class="excel-modal-header">

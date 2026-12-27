@@ -4,6 +4,14 @@
  * 実行: node tests/test.mjs
  */
 import assert from 'assert/strict';
+import { loadFunctions } from './helpers/app.mjs';
+
+// 写しではなく index.html の実物を試す
+const app = loadFunctions(
+  ['esc','toFSVal','toFSFields','fromFSVal','fromFSDoc','getUserGrade','getOrderedUsers','isAdmin','canViewEntry'],
+  { users: [], loginOrder: null });
+const { esc, toFSVal, toFSFields, fromFSVal, fromFSDoc, getUserGrade, isAdmin, canViewEntry } = app;
+function getOrderedUsers(users, loginOrder){ Object.assign(app.ctx, { users, loginOrder }); return app.getOrderedUsers(); }
 
 let passed = 0;
 let failed = 0;
@@ -33,8 +41,6 @@ async function testAsync(name, fn) {
 // SECTION 1: 純粋関数 — esc(), toFSVal/fromFSVal, getUserGrade
 // ================================================================
 
-function esc(s){if(!s)return '';return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
-
 test('esc: < > をエスケープする', () => {
   assert.equal(esc('<b>test</b>'), '&lt;b&gt;test&lt;/b&gt;');
 });
@@ -50,34 +56,6 @@ test('esc: null を空文字として返す', () => {
 test('esc: undefined を空文字として返す', () => {
   assert.equal(esc(undefined), '');
 });
-
-function toFSVal(v){
-  if(v===null||v===undefined) return {nullValue:null};
-  if(typeof v==='boolean') return {booleanValue:v};
-  if(typeof v==='number') return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};
-  if(typeof v==='string') return {stringValue:v};
-  if(Array.isArray(v)) return {arrayValue:{values:v.length?v.map(toFSVal):[]}};
-  if(typeof v==='object') return {mapValue:{fields:toFSFields(v)}};
-  return {stringValue:String(v)};
-}
-function toFSFields(obj){
-  const f={};
-  for(const [k,v] of Object.entries(obj)) if(v!==undefined) f[k]=toFSVal(v);
-  return f;
-}
-function fromFSVal(v){
-  if(!v) return null;
-  if('nullValue' in v) return null;
-  if('booleanValue' in v) return v.booleanValue;
-  if('integerValue' in v) return parseInt(v.integerValue);
-  if('doubleValue' in v) return v.doubleValue;
-  if('stringValue' in v) return v.stringValue;
-  if('arrayValue' in v) return (v.arrayValue.values||[]).map(fromFSVal);
-  if('mapValue' in v) return fromFSFields(v.mapValue.fields||{});
-  return null;
-}
-function fromFSFields(fields){ const o={}; for(const [k,v] of Object.entries(fields)) o[k]=fromFSVal(v); return o; }
-function fromFSDoc(doc){ return doc.fields?fromFSFields(doc.fields):{}; }
 
 test('toFSVal: string', () => {
   assert.deepEqual(toFSVal('hello'), {stringValue:'hello'});
@@ -114,19 +92,6 @@ test('fromFSDoc: fields なし→空オブジェクト', () => {
 // SECTION 2: getUserGrade / getOrderedUsers
 // ================================================================
 
-function getUserGrade(u){
-  if(u.grade!==undefined&&u.grade!==null) return u.grade;
-  if(['senior','middle','junior','sesame'].includes(u.role)) return u.role;
-  return null;
-}
-function getOrderedUsers(users, loginOrder){
-  if(!loginOrder) return null;
-  const remaining=[...users];
-  const res=[];
-  loginOrder.forEach(uid=>{ const i=remaining.findIndex(u=>u.id===uid); if(i!==-1)res.push(remaining.splice(i,1)[0]); });
-  return [...res,...remaining];
-}
-
 const sampleUsers=[
   {id:'u1',name:'園長',role:'principal'},
   {id:'u2',name:'田中',role:'senior'},
@@ -139,8 +104,8 @@ test('getUserGrade: grade フィールドがあればそれを返す', () => {
 test('getUserGrade: grade なし→role が年齢クラスならそれを返す', () => {
   assert.equal(getUserGrade({role:'middle'}), 'middle');
 });
-test('getUserGrade: 管理職は null を返す', () => {
-  assert.equal(getUserGrade({role:'principal'}), null);
+test('getUserGrade: 管理職は mgmt を返す', () => {
+  assert.equal(getUserGrade({role:'principal'}), 'mgmt');
 });
 test('getUserGrade: grade=null→role にフォールバック', () => {
   assert.equal(getUserGrade({grade:null,role:'junior'}), 'junior');
@@ -164,8 +129,6 @@ test('getOrderedUsers: order にないユーザーは末尾に追加', () => {
 // SECTION 3: isAdmin() — STEP5修正確認
 // ================================================================
 
-function isAdmin(u){return u&&['principal','vice_principal'].includes(u.role);}
-
 test('isAdmin: principal は管理者', () => {
   assert.ok(isAdmin({role:'principal'}));
 });
@@ -186,10 +149,6 @@ test('isAdmin: null は管理者でない', () => {
 // SECTION 4: canViewEntry() — 主任は自分の記録のみ
 // ================================================================
 
-function canViewEntry(u,entry){
-  return u&&(['principal','vice_principal'].includes(u.role)||entry.staff===u.name);
-}
-
 const eOwn={staff:'田中',date:'2026-01-01'};
 const eOther={staff:'鈴木',date:'2026-01-02'};
 
@@ -207,6 +166,10 @@ test('canViewEntry: senior は自分の記録のみ', () => {
   assert.ok(canViewEntry({role:'senior',name:'田中'},eOwn));
   assert.ok(!canViewEntry({role:'senior',name:'田中'},eOther));
 });
+
+test('isAdmin: 顧問も管理者', () => assert.ok(isAdmin({role:'advisor'})));
+test('canViewEntry: 他人の下書きは園長にも見せない', () =>
+  assert.equal(canViewEntry({role:'principal',name:'園長'},{staff:'先生A',isDraft:true}), false));
 
 // ================================================================
 // SECTION 5: Bug① 修正 — addUser/deleteUser の即時ローカル更新
@@ -465,30 +428,6 @@ test('STEP3: 同数の場合は全置換（Firestoreのデータを優先）', (
   const local=[{id:'u1',name:'旧'},{id:'u2'}];
   const result=mergeUsers(nu,local);
   assert.equal(result.find(u=>u.id==='u1').name,'更新済み');
-});
-
-// ================================================================
-// SECTION 9: STEP3 — confirmEntry fetch-first パターン
-// ================================================================
-
-await testAsync('STEP3: confirmEntry — 既にFirestoreで確認済みなら追加確認しない', async () => {
-  const myId='admin1';
-  const existingConfs=[{userId:myId,confirmedAt:'2026-01-01T00:00:00Z'}];
-  // Firestoreから取得した最新データに自分が既に含まれている
-  const fresh={confirmations:existingConfs};
-  const alreadyConfirmed=(fresh.confirmations||[]).find(c=>c.userId===myId);
-  assert.ok(alreadyConfirmed, '既確認を検出できる');
-});
-
-await testAsync('STEP3: confirmEntry — Firestore最新データと自分の確認をマージする', async () => {
-  const myId='admin1';
-  const otherId='admin2';
-  const baseConf=[{userId:otherId,confirmedAt:'2026-01-01T00:00:00Z'}];
-  const fresh={confirmations:baseConf};
-  const newConf=[...fresh.confirmations,{userId:myId,confirmedAt:new Date().toISOString()}];
-  assert.equal(newConf.length, 2);
-  assert.ok(newConf.find(c=>c.userId===myId));
-  assert.ok(newConf.find(c=>c.userId===otherId));
 });
 
 // ================================================================
