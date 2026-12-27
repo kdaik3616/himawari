@@ -2408,8 +2408,21 @@ function saveLocal(){
 function saveStorage(){} // no-op: Firestore handles saves
 
 async function initDefaultUsersDb(){
+  // 取得失敗を「職員0人」と誤認して既存の管理者を上書きしないよう、
+  // ①0人だと正常に確認できた場合だけ進み、②未作成の場合のみ作成する
   const u={id:'u1',name:'管理者',role:'principal',pin:'5678'};
-  await fsSet(COLL_USERS,'u1',u);
+  const token=await getFbAuthToken();
+  if(!token) throw new Error('初期ユーザー作成を中止: 認証できません');
+  const headers={'Content-Type':'application/json','Authorization':`Bearer ${token}`};
+  const chk=await fetch(`${FB_BASE}/${COLL_USERS}?key=${FB_KEY}&pageSize=1`,{headers});
+  if(!chk.ok) throw new Error('初期ユーザー作成を中止: 職員データを確認できません('+chk.status+')');
+  const d=await chk.json();
+  if((d.documents||[]).length||d.nextPageToken) throw new Error('初期ユーザー作成を中止: 職員データが既にあります');
+  const r=await fetch(`${FB_BASE}/${COLL_USERS}/u1?key=${FB_KEY}&currentDocument.exists=false`,{
+    method:'PATCH',headers,
+    body:JSON.stringify({fields:toFSFields(u)})
+  });
+  if(!r.ok) throw new Error('初期ユーザーを作成できませんでした('+r.status+')');
   users=[u];
 }
 function initDefaultUsers(){ initDefaultUsersDb(); }
