@@ -48,7 +48,7 @@ const eq = assert.deepEqual;
     '2027-01-01', '2027-01-11', '2027-02-11', '2027-02-23', '2027-03-21', '2027-03-22', '2027-04-29', '2027-05-03', '2027-05-04', '2027-05-05',
     '2027-07-19', '2027-08-11', '2027-09-20', '2027-09-23', '2027-10-11', '2027-11-03', '2027-11-23']));
 
-  const A = { id: 'ua', name: '先生A', role: 'senior', homeroom: true }, D = { id: 'ud', name: '先生D', role: 'free' }, N = { id: 'un', name: '先生N', role: 'junior' };
+  const A = { id: 'ua', name: '先生A', role: 'senior', homeroom: true }, D = { id: 'ud', name: '先生D', role: 'junior' }, N = { id: 'un', name: '先生N', role: 'junior' };
   const today = '2026-11-27';
   const rec = (staff, date, isDraft = false, id = staff + date) => ({ id, staff, date, isDraft });
   const index = buildStatusIndex([rec('先生A', '2026-11-02'), rec('先生A', '2026-11-06', true), rec('先生A', '2026-11-14'),
@@ -67,6 +67,18 @@ const eq = assert.deepEqual;
   await test('記録が1件もない先生に未記入を付けない', () => eq([k('2026-11-12', N), k('2026-11-02', N)], ['', '']));
   await test('月と年をまたぐ休園日が両方に効く', () => {
     eq(['2026-12-23', '2026-12-24', '2027-01-06', '2027-01-07'].map(d => offInfo(d, 'ua', dayoff)?.label ?? null), [null, '冬休み', '冬休み', null]);
+  });
+  await test('アルバイトと「管理」グループは対象外、個別に「日誌あり」にした人は対象', () => {
+    const roles = ['principal', 'advisor', 'vice_principal', 'head_teacher', 'asst_head', 'free', 'part_time'].map(role => ({ id: role, role }));
+    eq(statusTargets(roles, false), []);
+    const on = { id: 's', role: 'head_teacher', writesDiary: true }, off = { id: 'x', role: 'senior', writesDiary: false };
+    const freeInClass = { id: 'f', role: 'free', grade: 'senior' }, movedPartTime = { id: 'p', role: 'part_time', grade: 'junior' };
+    eq(statusTargets([on, off, freeInClass, movedPartTime], false), [on, freeInClass]);
+  });
+  await test('対象外の人には、過去に書いた日があっても × を付けない', () => {
+    const P = { id: 'p', name: '先生A', role: 'part_time' };
+    assert.equal(k('2026-11-12', { ...A, role: 'senior' }), 'missing');
+    assert.equal(k('2026-11-12', P), '');
   });
   await test('一覧の対象は園長・顧問・副園長以外', () => {
     const all = [{ role: 'principal' }, { role: 'advisor' }, { role: 'vice_principal' }, A, D];
@@ -129,7 +141,7 @@ const eq = assert.deepEqual;
 {
   const U = (id, name, role, homeroom) => ({ id, name, role, homeroom });
   const users = [U('u1', '園長さん', 'principal'), U('u2', '副園長さん', 'vice_principal'), U('u3', '顧問さん', 'advisor'),
-    U('ua', '先生A', 'senior', true), U('ub', '先生B', 'middle', true), U('uc', '先生<i>', 'junior', true), U('ud', '先生D', 'free'), U('un', '新任', 'free')];
+    U('ua', '先生A', 'senior', true), U('ub', '先生B', 'middle', true), U('uc', '先生<i>', 'junior', true), U('ud', '先生D', 'junior'), U('un', '新任', 'junior'), U('up', 'バイト', 'part_time'), U('uh', '主任', 'head_teacher')];
   const list = [];
   for (const u of ['先生A', '先生B', '先生<i>', '先生D']) for (const d of ['02', '04', '05']) if (!(u === '先生B' && d === '04')) list.push({ id: u + d, staff: u, date: '2026-11-' + d, isDraft: u === '先生D' && d === '05' });
   const { statusTableHtml, ctx } = loadFunctions(['statusTableHtml'], { users, currentUser: users[0], entries: list, dayoff: [{ id: 'leave_ub_2026-11-06', type: 'leave', userId: 'ub', date: '2026-11-06' }], loginOrder: ['ud', 'ua'] });
@@ -231,5 +243,29 @@ const eq = assert.deepEqual;
     eq(ctx.dayoff.map(o => o.id), ['leave_x']); assert.ok(srv.db.h_dayoff.has('leave_x'));
   });
   await srv.close();
+}
+
+// ===== 日誌あり・なし =====
+{
+  const users = [{ id: 'u1', name: '園長', role: 'principal' }, { id: 's', name: '主任', role: 'head_teacher' }], noop = () => {}, sent = [];
+  let fail = false;
+  const { toggleWritesDiary, writesDiary } = loadFunctions(['toggleWritesDiary', 'writesDiary'], { users, currentUser: users[0], saveLocal: noop, renderUsersTable: noop,
+    localStorage: memoryStorage(), touchSync: noop, showToast: noop, fsUpdateField: async (...a) => { if (fail) throw new Error('x'); sent.push(a.slice(1)); } });
+  await test('管理者が「日誌あり」に切り替え、もう一度押すと戻る', async () => {
+    await toggleWritesDiary('s'); assert.equal(writesDiary(users[1]), true);
+    await toggleWritesDiary('s'); assert.equal(writesDiary(users[1]), false);
+    eq(sent, [['s', 'writesDiary', true], ['s', 'writesDiary', false]]);
+  });
+  await test('保存に失敗したら元に戻す', async () => { fail = true; await toggleWritesDiary('s'); assert.equal(writesDiary(users[1]), false); });
+}
+{
+  const me = { id: 's', name: '清書先生', role: 'principal', writesDiary: true };
+  const { statusCalendarHtml, showsStatus } = loadFunctions(['statusCalendarHtml', 'showsStatus'], { currentUser: me, users: [me], dayoff: [], entries: [{ id: 1, staff: me.name, date: '2026-11-02' }] });
+  await test('日誌を書く管理者は、自分のカレンダーから書けて一覧にも戻れる', () => {
+    const h = statusCalendarHtml(me, '2026-11', false);
+    assert.match(h, /data-act="write"/); assert.match(h, /data-act="back"/);
+  });
+  await test('記入状況のメニューは、管理者と日誌を書く人にだけ出す', () =>
+    eq([me, { role: 'principal' }, { role: 'senior' }, { role: 'part_time' }, { role: 'free' }].map(showsStatus), [true, true, true, false, false]));
 }
 finish();
