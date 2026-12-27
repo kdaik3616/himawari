@@ -125,6 +125,35 @@ const eq = assert.deepEqual;
   });
 }
 
+// ===== 管理者の一覧 =====
+{
+  const U = (id, name, role, homeroom) => ({ id, name, role, homeroom });
+  const users = [U('u1', '園長さん', 'principal'), U('u2', '副園長さん', 'vice_principal'), U('u3', '顧問さん', 'advisor'),
+    U('ua', '先生A', 'senior', true), U('ub', '先生B', 'middle', true), U('uc', '先生<i>', 'junior', true), U('ud', '先生D', 'free'), U('un', '新任', 'free')];
+  const list = [];
+  for (const u of ['先生A', '先生B', '先生<i>', '先生D']) for (const d of ['02', '04', '05']) if (!(u === '先生B' && d === '04')) list.push({ id: u + d, staff: u, date: '2026-11-' + d, isDraft: u === '先生D' && d === '05' });
+  const { statusTableHtml, ctx } = loadFunctions(['statusTableHtml'], { users, currentUser: users[0], entries: list, dayoff: [{ id: 'leave_ub_2026-11-06', type: 'leave', userId: 'ub', date: '2026-11-06' }], loginOrder: ['ud', 'ua'] });
+  const rows = h => [...h.matchAll(/<tr data-row="(\w+)">([\s\S]*?)<\/tr>/g)].map(m => ({ id: m[1], html: m[2] }));
+  const all = rows(statusTableHtml('2026-11', false));
+  await test('園長・顧問・副園長の行はなく、職員の並び順に従う', () => eq(all.map(r => r.id), ['ud', 'ua', 'ub', 'uc', 'un']));
+  await test('担任のみに絞れる', () => eq(rows(statusTableHtml('2026-11', true)).map(r => r.id), ['ua', 'ub', 'uc']));
+  await test('右端の未記入日数が × の数と一致する', () => {
+    for (const r of all.filter(r => r.id !== 'un')) { const n = r.html.split('>×<').length - 1; assert.ok(n > 0); assert.match(r.html, new RegExp('>' + n + '日</td>')); }
+  });
+  await test('記録のない先生は × を並べず「記録なし」', () => { const r = all.find(r => r.id === 'un'); assert.ok(!r.html.includes('×')); assert.match(r.html, /記録なし/); });
+  await test('× はお休みに、個人の休みは取消に、下書きは案内だけになる', () => {
+    const act = (id, d) => all.find(r => r.id === id).html.match(new RegExp(`data-act="(\\w*)"[^>]*data-date="2026-11-${d}"`))?.[1];
+    eq([act('ub', '04'), act('ub', '06'), act('ud', '05'), act('ua', '02'), act('ua', '03')], ['leave', 'unleave', 'draftinfo', 'open', undefined]);
+  });
+  await test('氏名を HTML として扱わない', () => assert.ok(!statusTableHtml('2026-11', false).includes('<i>')));
+  await test('担任のみの表示中も、休園日の候補は全員で判定する', () => {
+    ctx.entries = [...list, { id: 'x', staff: '先生D', date: '2026-11-09', isDraft: false }];
+    assert.ok(!statusTableHtml('2026-11', true).includes('data-act="closeday" data-date="2026-11-09"'));
+    assert.ok(statusTableHtml('2026-11', true).includes('data-act="closeday" data-date="2026-11-10"'));
+  });
+  await test('管理者以外には何も出さない', () => { ctx.currentUser = users[3]; assert.equal(statusTableHtml('2026-11', false), ''); });
+}
+
 // ===== お休みデータの保存と同期 =====
 {
   const quiet = { warn(){}, error(){}, log(){} }, noop = () => {};

@@ -436,6 +436,33 @@ button.st-day{cursor:pointer;}
 .bottom-nav-inner.many .bnav-btn.active .bnav-icon-wrap{padding:3px 8px;}
 .bottom-nav-inner.many .bnav-label{letter-spacing:-0.02em;white-space:nowrap;}
 
+.st-panel{background:var(--white);border:1px solid rgba(234,217,176,0.6);border-radius:16px;box-shadow:var(--shadow);padding:16px;}
+.st-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.st-bar .st-month{margin:0;}
+.st-tools{display:flex;flex-wrap:wrap;gap:8px;}
+.st-tools .on{background:var(--green-dark);border-color:var(--green-dark);color:#fff;}
+.st-ask{background:var(--orange-light);border:1px solid #F0C090;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;}
+.st-ask p{width:100%;font-weight:700;}
+.st-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;}
+.st-table{border-collapse:separate;border-spacing:0;font-size:13px;width:100%;}
+.st-table th,.st-table td{border-bottom:1px solid #f0e6cc;text-align:center;padding:3px 1px;min-width:28px;}
+.st-table thead th{background:var(--green-dark);color:#fff;font-size:11px;line-height:1.3;padding:6px 0;}
+.st-table thead th.off{background:#6A876B;}
+.st-table thead th.today{color:var(--sun);}
+.st-table .st-name{position:sticky;left:0;z-index:1;text-align:left;padding:3px 8px;white-space:nowrap;background:#fff;}
+.st-table thead th.st-name{background:var(--green-dark);}
+.st-table td button{border:none;border-radius:6px;font-family:inherit;font-weight:700;cursor:pointer;color:inherit;}
+.st-table td:not(.st-name) button{width:26px;height:30px;padding:0;}
+.st-table td.st-name button{background:none;font-size:13px;padding:7px 2px;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px;}
+.st-table button.st-done{color:var(--green-dark);}.st-table button.st-draft{color:#7A5A00;}.st-table button.st-missing{color:#B92B2B;}
+.st-table button.st-off{color:#7d6c55;font-size:11px;border:1px solid var(--border);}
+.st-plain{font-size:11px;color:#8d7d68;}
+.st-total{font-weight:700;padding:0 8px!important;white-space:nowrap;color:var(--green-dark);}
+.st-total.bad{color:#B92B2B;}.st-total.none{color:var(--warm-gray);font-size:11px;}
+.st-help{font-size:12px;color:var(--text-light);margin-top:10px;}
+.closed-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;}
+.closed-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border);font-size:13px;}
+
 /* ====== ENTRIES ====== */
 .entry-grid{display:flex;flex-direction:column;gap:16px;}
 .entry-card{
@@ -627,7 +654,7 @@ button.st-day{cursor:pointer;}
   /* 専用印刷モード(doPrint): print-areaのみ表示（#print-areaの非表示ルールより後で上書きするため順序に注意） */
   body.print-active>*:not(#print-area){display:none!important;}
   /* 通常ブラウザ印刷: 記録内容以外のUI要素を非表示 */
-  #print-area,#login-screen,#toast,#year-panel,#excel-modal,.bottom-nav,.notice-alert{display:none!important;}
+  #print-area,#login-screen,#toast,#year-panel,#excel-modal,#closed-modal,.bottom-nav,.notice-alert{display:none!important;}
   body.print-active #print-area{
     display:block!important;
     width:100%;
@@ -1118,24 +1145,27 @@ button.st-day{cursor:pointer;}
     background:#fff;
     border-bottom:none;
     padding:0;
+    flex-wrap:wrap; /* 幅が足りない時はメニューを次の行へ送り、画面外に出さない */
     box-shadow:0 2px 12px rgba(0,0,0,0.08);
   }
+  .app-header .user-info-name{white-space:nowrap;}
   .app-header-inner{
     display:flex;align-items:center;justify-content:space-between;
-    padding:12px 32px;border-bottom:1px solid var(--border);
+    flex:0 0 auto;gap:8px;
+    padding:12px 20px;border-bottom:1px solid var(--border);
   }
   .app-header-logo{
     height:36px;width:auto;
     mix-blend-mode:normal;filter:none;
   }
   .app-header-nav{
-    display:flex;align-items:center;gap:4px;
-    padding:0 32px;
+    display:flex;align-items:center;gap:2px;flex:1 0 auto;
+    padding:0 14px;
     background:linear-gradient(90deg,var(--green-dark),var(--sidebar-active));
     border-bottom:3px solid var(--sun);
   }
   .app-header-nav-btn{
-    padding:10px 16px;color:rgba(255,255,255,0.75);
+    padding:10px 9px;color:rgba(255,255,255,0.75);
     background:none;border:none;cursor:pointer;
     font-family:'M PLUS Rounded 1c',sans-serif;font-size:13px;font-weight:600;
     border-bottom:3px solid transparent;margin-bottom:-3px;
@@ -4531,6 +4561,8 @@ const STATUS_NAME={done:'提出済み',draft:'下書き',missing:'未記入',off
 const STATUS_LEGEND='<div class="st-legend">'+['done','draft','missing','off'].map(k=>`<span><b class="st-${k}">${STATUS_MARK[k]}</b>${STATUS_NAME[k]}</span>`).join('')+'</div>';
 let statusMonth='';      // 表示中の月 YYYY-MM（空なら今月）
 let statusUserId=null;   // 管理者がカレンダーで見ている職員
+let statusHomeroomOnly=false; // 一覧を担任だけに絞る
+let statusBusy=false;    // お休みの保存中（二度押し防止）
 let statusDrill=false;   // 記入状況から1日分だけの記録一覧を開いている間 true
 
 function statusMonthNav(month){
@@ -4563,13 +4595,89 @@ function statusCalendarHtml(user,month,readOnly){
     ${index.has(user.name)?STATUS_LEGEND:''}
   </div>`;
 }
+function statusDateLabel(date){
+  return `${Number(date.slice(5,7))}月${Number(date.slice(8))}日（${'日月火水木金土'[new Date(date).getUTCDay()]}）`;
+}
+// 管理者の一覧（行=職員、列=日付）
+function statusTableHtml(month,homeroomOnly){
+  if(!isAdmin(currentUser)) return '';
+  const index=buildStatusIndex(entries), today=localDateStr(), dates=monthDates(month);
+  const all=statusTargets(getOrderedUsers()||users,false);
+  const candidates=closedCandidates(month,all,index,dayoff,today);
+  const head=dates.map(d=>{
+    const off=offInfo(d,'',dayoff);
+    const w=off?.kind==='holiday'?'祝':off?.kind==='closed'?'休':'日月火水木金土'[new Date(d).getUTCDay()];
+    return `<th class="${off?'off':''}${d===today?' today':''}" title="${off?esc(off.label):''}">${Number(d.slice(8))}<br>${w}</th>`;
+  }).join('');
+  const rows=statusTargets(all,homeroomOnly).map(u=>{
+    let missing=0;
+    const cells=dates.map(d=>{
+      const s=dayStatus(d,u,index,dayoff,today);
+      if(s.kind==='missing') missing++;
+      const act=s.kind==='missing'?'leave':s.off?.kind==='leave'?'unleave':s.kind==='draft'?'draftinfo':s.kind==='done'?'open':'';
+      if(!act) return `<td class="st-plain">${STATUS_MARK[s.kind]}</td>`;
+      const name=`${u.name} ${statusDateLabel(d)} ${STATUS_NAME[s.kind]}`;
+      return `<td><button class="st-${s.kind}" data-act="${act}" data-user="${u.id}" data-date="${d}" title="${esc(name).replace(/"/g,'&quot;')}">${STATUS_MARK[s.kind]}</button></td>`;
+    }).join('');
+    const total=index.has(u.name)?`<td class="st-total${missing?' bad':''}">${missing}日</td>`:'<td class="st-total none">記録なし</td>';
+    return `<tr data-row="${u.id}"><td class="st-name"><button data-act="person" data-user="${u.id}">${esc(u.name)}</button>${hoomroomBadge(u)}</td>${cells}${total}</tr>`;
+  }).join('');
+  return `<div class="st-panel">
+    <div class="st-bar">${statusMonthNav(month)}
+      <div class="st-tools">
+        <button class="btn-secondary btn-sm${homeroomOnly?'':' on'}" data-act="scope" data-n="all">全員</button>
+        <button class="btn-secondary btn-sm${homeroomOnly?' on':''}" data-act="scope" data-n="homeroom">担任のみ</button>
+        <button class="btn-secondary btn-sm" data-act="closed">🏖 休園日の登録</button>
+      </div>
+    </div>
+    ${candidates.length?`<div class="st-ask"><p>次の日は誰も書いていません。休園日ですか？</p>${candidates.map(d=>`<button class="btn-secondary btn-sm" data-act="closeday" data-date="${d}">${statusDateLabel(d)}を休園日にする</button>`).join('')}</div>`:''}
+    <div class="st-wrap"><table class="st-table"><thead><tr><th class="st-name">先生</th>${head}<th>未記入</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${STATUS_LEGEND}
+    <p class="st-help">× を押すと「休」になり、「休」を押すと戻ります。○ を押すと日誌、先生の名前を押すとカレンダーが開きます。</p>
+  </div>`;
+}
+function renderClosedList(){
+  const list=dayoff.filter(o=>o.type==='closed').sort((a,b)=>b.from.localeCompare(a.from));
+  document.getElementById('closed-list').innerHTML=list.length?list.map(o=>`<div class="closed-item"><span><strong>${esc(o.label)}</strong><br>${fmtDate(o.from)}${o.to!==o.from?' 〜 '+fmtDate(o.to):''}</span>
+    <button class="btn-danger btn-sm" onclick="deleteClosed('${o.id}')">削除</button></div>`).join(''):'<p class="st-help">登録された休園日はありません</p>';
+}
+function openClosedModal(){
+  if(!isAdmin(currentUser)) return;
+  ['closed-from','closed-to','closed-label'].forEach(id=>{document.getElementById(id).value='';});
+  renderClosedList();
+  document.getElementById('closed-modal').style.display='flex';
+}
+function closeClosedModal(){ document.getElementById('closed-modal').style.display='none'; }
+// お休みの保存・取消を1つずつ行い、終わったら表示し直す
+async function runDayoff(task,message){
+  if(statusBusy) return false;
+  statusBusy=true;
+  try{
+    const ok=await task();
+    if(ok) showToast(message);
+    return ok;
+  }finally{
+    statusBusy=false;
+    if(currentView==='status') renderStatusView();
+  }
+}
+async function submitClosed(){
+  const v=id=>document.getElementById(id).value;
+  const ok=await runDayoff(()=>addClosed(v('closed-from'),v('closed-to')||v('closed-from'),v('closed-label')),'🏖 休園日を登録しました');
+  if(ok) openClosedModal();
+}
+async function deleteClosed(id){
+  const o=dayoff.find(x=>x.id===id);
+  if(!o||!confirm(`「${o.label}」の登録を削除しますか？`)) return;
+  if(await runDayoff(()=>removeDayoff(id),'休園日の登録を削除しました')) renderClosedList();
+}
 function renderStatusView(){
   const box=document.getElementById('view-status');
   if(!box||!currentUser) return;
   const month=statusMonth||localDateStr().slice(0,7);
   const user=isAdmin(currentUser)?users.find(u=>u.id===statusUserId):currentUser;
   const left=box.querySelector('.st-wrap')?.scrollLeft||0;
-  box.innerHTML=user?statusCalendarHtml(user,month,isAdmin(currentUser)):'';
+  box.innerHTML=user?statusCalendarHtml(user,month,isAdmin(currentUser)):statusTableHtml(month,statusHomeroomOnly);
   const wrap=box.querySelector('.st-wrap');
   if(wrap) wrap.scrollLeft=left;
 }
@@ -4584,6 +4692,12 @@ function onStatusClick(ev){
     renderStatusView();
   }
   else if(act==='back'){ statusUserId=null; renderStatusView(); }
+  else if(act==='scope'){ statusHomeroomOnly=b.dataset.n==='homeroom'; renderStatusView(); }
+  else if(act==='person'){ statusUserId=user?.id||null; renderStatusView(); window.scrollTo(0,0); }
+  else if(act==='closed') openClosedModal();
+  else if(act==='closeday') runDayoff(()=>addClosed(date,date,''),`🏖 ${statusDateLabel(date)}を休園日にしました`);
+  else if(act==='leave'&&user) runDayoff(()=>addLeave(user.id,date),`${user.name} ${statusDateLabel(date)}をお休みにしました`);
+  else if(act==='unleave'&&user) runDayoff(()=>removeDayoff(`leave_${user.id}_${date}`),`${user.name} ${statusDateLabel(date)}のお休みを取り消しました`);
   else if(act==='write') openInputFor(date);
   else if(act==='draft'){
     const e=entries.find(x=>x.staff===currentUser.name&&x.date===date&&x.isDraft);
@@ -6058,6 +6172,24 @@ init();
 </script>
 
 <!-- Excel ダウンロード モーダル -->
+<div id="closed-modal" class="excel-modal-overlay" style="display:none;" onclick="if(event.target===this)closeClosedModal()">
+  <div class="excel-modal">
+    <div class="excel-modal-header">
+      <h3>🏖 休園日の登録</h3>
+      <button class="excel-modal-close" onclick="closeClosedModal()" aria-label="閉じる">×</button>
+    </div>
+    <div class="excel-modal-body">
+      <p class="st-help">土日と祝日は自動でお休みになります。1日だけの時は終了日を空けておけます。</p>
+      <div class="closed-form">
+        <div class="field-group"><label class="field-label" for="closed-from">開始日</label><input type="date" id="closed-from"></div>
+        <div class="field-group"><label class="field-label" for="closed-to">終了日</label><input type="date" id="closed-to"></div>
+      </div>
+      <div class="field-group"><label class="field-label" for="closed-label">名称（例：夏休み）</label><input type="text" id="closed-label" maxlength="30"></div>
+      <button class="btn-primary full" style="margin:12px 0 18px;" onclick="submitClosed()">登録する</button>
+      <div id="closed-list"></div>
+    </div>
+  </div>
+</div>
 <div id="excel-modal" class="excel-modal-overlay" style="display:none;" onclick="if(event.target===this)closeExcelModal()">
   <div class="excel-modal">
     <div class="excel-modal-header">
