@@ -2171,20 +2171,48 @@ async function fsDelete(coll,docId){
   const token=await getFbAuthToken();
   const headers={};
   if(token) headers['Authorization']=`Bearer ${token}`;
-  await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{
+  const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{
     method:'DELETE',headers
   });
+  if(!r.ok) throw new Error('サーバーから削除できませんでした('+r.status+')');
 }
 
-async function fsUpdateField(coll,docId,fieldName,value){
+// 指定した項目だけを更新する。precondition は currentDocument の条件（省略可）。失敗時は例外
+async function fsUpdateFields(coll,docId,fields,precondition=''){
   const token=await getFbAuthToken();
   const headers={'Content-Type':'application/json'};
   if(token) headers['Authorization']=`Bearer ${token}`;
-  const mask=`updateMask.fieldPaths=${fieldName}`;
-  await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}&${mask}`,{
+  const mask=Object.keys(fields).map(f=>`updateMask.fieldPaths=${f}`).join('&');
+  const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}&${mask}${precondition}`,{
     method:'PATCH',headers,
-    body:JSON.stringify({fields:{[fieldName]:toFSVal(value)}})
+    body:JSON.stringify({fields:toFSFields(fields)})
   });
+  if(!r.ok){
+    const body=await r.json().catch(()=>({}));
+    const err=new Error('サーバーに保存できませんでした('+r.status+')');
+    err.status=body.error?.status;
+    throw err;
+  }
+}
+async function fsUpdateField(coll,docId,fieldName,value){
+  await fsUpdateFields(coll,docId,{[fieldName]:value});
+}
+// サーバーの最新値に fn を適用して保存する。取得と保存の間に他の人が更新していたらやり直す
+async function fsUpdateLatest(coll,docId,fieldName,fn){
+  for(let i=0;;i++){
+    const token=await getFbAuthToken();
+    const headers=token?{'Authorization':`Bearer ${token}`}:{};
+    const r=await fetch(`${FB_BASE}/${coll}/${encodeURIComponent(String(docId))}?key=${FB_KEY}`,{headers});
+    if(!r.ok) throw new Error('最新の内容を取得できませんでした('+r.status+')');
+    const doc=await r.json();
+    const value=fn(fromFSDoc(doc)[fieldName]);
+    try{
+      await fsUpdateFields(coll,docId,{[fieldName]:value},'&currentDocument.updateTime='+encodeURIComponent(doc.updateTime));
+      return value;
+    }catch(e){
+      if(i>=2||!['FAILED_PRECONDITION','ABORTED'].includes(e.status)) throw e;
+    }
+  }
 }
 
 // 論理削除（ゴミ箱方式）：deleted / deletedAt / deletedById / deletedByName をまとめて更新。復元時は deleted=false
@@ -2441,13 +2469,16 @@ function saveLoginOrder(order){
 }
 
 // 書き込み時に _sync メタドキュメントの該当フィールドを更新
-function touchSync(field){
-  const ts = Date.now();
-  localSyncMeta[field] = ts;
+async function touchSync(field){
   // 自分の書き込みで古くなった取得キャッシュを破棄（同期メタ保存後のリロードで古いデータに戻らないように）
   const cacheKey={entries:'cache_h_entries',notices:'cache_h_notices',homediary:'cache_homediary',users:'cache_h_users'}[field];
   if(cacheKey){ try{localStorage.removeItem(cacheKey);}catch(e){} }
-  fsUpdateField(COLL_CONFIG,'_sync',field,ts).catch(()=>{});
+  const sync=await fsGet(COLL_CONFIG,'_sync');
+  const remote=sync?.[field]||0;
+  const ts=Math.max(Date.now(),remote+1);
+  // 他の端末の未取得の変更があれば手元の時刻は進めず、次の同期で取り込む
+  if(sync&&remote<=(localSyncMeta[field]||0)) localSyncMeta[field]=ts;
+  await fsUpdateField(COLL_CONFIG,'_sync',field,ts).catch(()=>{});
 }
 function getOrderedUsers(){
   const order=getLoginOrder();
@@ -3396,36 +3427,29 @@ function buildConfirmSection(e){
   </div>`;
 }
 
+// 確認の一覧に自分の分だけを加える（add=true）・取り除く（add=false）
+function applyConfirmation(confs,user,add,nowIso){
+  const list=confs||[];
+  if(!add) return list.filter(c=>c.userId!==user.id);
+  if(list.some(c=>c.userId===user.id)) return list;
+  return [...list,{userId:user.id,userName:user.name,role:user.role,confirmedAt:nowIso}];
+}
+
 async function confirmEntry(eid){
   const e=entries.find(x=>x.id===eid);
   if(!e||!isAdmin(currentUser))return;
-  const already=(e.confirmations||[]).find(c=>c.userId===currentUser.id);
-  if(already){
-    // 自分の確認を取り消す
-    if(!confirm('自分の確認を取り消しますか？'))return;
-    const newConf=(e.confirmations||[]).filter(c=>c.userId!==currentUser.id);
-    try{
-      await fsUpdateField(COLL_ENTRIES,String(eid),'confirmations',newConf);
-      touchSync('entries');
-      // ローカルを即時更新して画面に反映
-      e.confirmations=newConf;
-      saveLocal();
-      refreshCommentLists(entries);
-      renderEntries();
-      showToast('↩️ 確認を取り消しました');
-    }catch(err){showToast('⚠️ エラー: '+err.message);}
-    return;
-  }
-  // 確認追加
-  const newConf=[...(e.confirmations||[]),{userId:currentUser.id,userName:currentUser.name,role:currentUser.role,confirmedAt:new Date().toISOString()}];
+  const add=!(e.confirmations||[]).some(c=>c.userId===currentUser.id);
+  if(!add&&!confirm('自分の確認を取り消しますか？'))return;
+  const user=currentUser, now=new Date().toISOString();
   try{
-    await fsUpdateField(COLL_ENTRIES,String(eid),'confirmations',newConf);
+    const saved=await fsUpdateLatest(COLL_ENTRIES,String(eid),'confirmations',c=>applyConfirmation(c,user,add,now));
     touchSync('entries');
-    // ローカルを即時更新して画面に反映
-    e.confirmations=newConf;
+    // 待っている間に同期で entries が差し替わることがあるため、探し直して反映する
+    const cur=entries.find(x=>x.id===eid);
+    if(cur) cur.confirmations=saved;
     saveLocal();
     renderEntries();
-    showToast('✅ 確認しました');
+    showToast(add?'✅ 確認しました':'↩️ 確認を取り消しました');
   }catch(err){showToast('⚠️ エラー: '+err.message);}
 }
 
@@ -3493,17 +3517,22 @@ async function addComment(eid){
   if(!text){showToast('コメントを入力してください');return;}
   const e=entries.find(x=>x.id===eid);
   if(!e)return;
-  const newComments=[...(e.comments||[]),{id:Date.now(),userId:currentUser.id,userName:currentUser.name,role:currentUser.role,text,createdAt:new Date().toISOString()}];
+  const comment={id:Date.now(),userId:currentUser.id,userName:currentUser.name,role:currentUser.role,text,createdAt:new Date().toISOString()};
   inp.value='';
   try{
-    await fsUpdateField(COLL_ENTRIES,String(eid),'comments',newComments);
+    const saved=await fsUpdateLatest(COLL_ENTRIES,String(eid),'comments',c=>[...(c||[]),comment]);
     touchSync('entries');
     // ローカルを即時更新してコメント欄のみ再描画（入力欄は破壊しない）
-    e.comments=newComments;
+    const cur=entries.find(x=>x.id===eid);
+    if(cur) cur.comments=saved;
     saveLocal();
     refreshCommentLists(entries);
     showToast('💬 コメントを送信しました');
-  }catch(e2){showToast('⚠️ エラー: '+e2.message);}
+  }catch(e2){
+    const box=document.getElementById('cmt-input-'+eid);
+    if(box&&!box.value) box.value=text; // 書いた文章を失わせない
+    showToast('⚠️ エラー: '+e2.message);
+  }
 }
 
 // ==================================================
@@ -4409,7 +4438,7 @@ async function pollData(){
 
     // ④ localSyncMeta を更新
     if(syncDoc){
-      if(needEntries)   localSyncMeta.entries   = syncDoc.entries;
+      if(needEntries&&ne.length) localSyncMeta.entries = syncDoc.entries; // 取得失敗（空）なら次回やり直す
       if(needNotices)   localSyncMeta.notices   = syncDoc.notices;
       if(needHomediary) localSyncMeta.homediary = syncDoc.homediary;
       if(needUsers)     localSyncMeta.users     = syncDoc.users;
