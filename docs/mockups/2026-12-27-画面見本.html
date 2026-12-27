@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>画面見本：確認の分離と記入状況</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap');
+:root{--sun:#F5C518;--sun-light:#FEF9E0;--orange:#E8892A;--orange-light:#FDF0E0;--green:#5A9E5E;--green-dark:#3D6E40;--green-light:#E6F5E7;--sky-light:#E6F5FC;--cream:#FFFDF5;--border:#EAD9B0;--text:#3A2810;--text-light:#7A6040;--side:#2B4419;--confirm:#3b82c4;--confirm-light:#dbeafe;--danger:#C93434;--rest:#F3EFE6;--shadow:0 3px 16px rgba(58,40,16,.09)}
+*{box-sizing:border-box;margin:0}
+body{font-family:'M PLUS Rounded 1c','Noto Sans JP',sans-serif;background:var(--cream);color:var(--text);padding:24px 16px 80px;line-height:1.6}
+main{max-width:1180px;margin:auto}
+h1{font-size:22px}h2{font-size:18px;margin:44px 0 4px}
+.lead{font-size:14px;color:var(--text-light);margin-bottom:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--confirm);outline-offset:1px}
+.btn{padding:6px 14px;border:2px solid var(--border);background:#fff;border-radius:18px;font-size:13px;font-weight:700}
+.btn.on{background:var(--green-dark);border-color:var(--green-dark);color:#fff}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.screen{background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.bar{background:var(--side);color:#fff;padding:12px 16px;font-weight:700;display:flex;justify-content:space-between;font-size:15px}
+.pad{padding:16px}
+/* 記号 */
+.s-o{background:var(--green-light);color:var(--green-dark)}
+.s-d{background:var(--sun-light);color:#8A6500}
+.s-x{background:#FCE1DF;color:var(--danger)}
+.s-r{background:var(--rest);color:#8b7a62}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin-top:12px}
+.legend b{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:6px;margin-right:5px}
+/* 職員 */
+.phone{max-width:375px;margin:auto}
+.month{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:18px;margin-bottom:12px}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.sum div{border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700}
+.sum strong{font-size:24px;margin:0 2px 0 6px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .w{text-align:center;font-size:12px;font-weight:700;color:var(--text-light)}
+.cal .d{border:0;border-radius:9px;height:54px;padding:3px 0;text-align:center;font-size:11px;line-height:1.35}
+.cal .d i{display:block;font-style:normal;font-size:19px;font-weight:700;line-height:1.3}
+.cal .s-r i{font-size:12px;line-height:2}
+.cal .none{background:#fff;border:1px dashed var(--border)}
+.cal .today{outline:3px solid var(--sun)}
+.note{min-height:44px;margin-top:12px;padding:9px 12px;border-radius:10px;background:var(--sky-light);font-size:13px}
+.pnav{background:var(--side);color:#c9d6bd;display:flex;font-size:10px;text-align:center}
+.pnav span{flex:1;padding:8px 0}.pnav em{display:block;font-style:normal;font-size:17px}.pnav .on{color:var(--sun);font-weight:700}
+/* 管理者 */
+.wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;margin-top:12px}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{border-bottom:1px solid #f0e6cc;text-align:center;padding:3px 2px;min-width:29px}
+thead th{background:var(--green-dark);color:#fff;font-size:11px;line-height:1.3;padding:6px 0}
+thead th.off{background:#6f8f71}
+th.n,td.n{position:sticky;left:0;min-width:122px;text-align:left;padding-left:10px;background:#fff;font-weight:700;z-index:1}
+thead th.n{background:var(--green-dark)}
+td button{width:27px;height:29px;border:0;border-radius:6px;font-weight:700;padding:0}
+td .s-r{font-size:11px;background:transparent}
+td.t{font-weight:700;min-width:58px;color:var(--green-dark)}td.t.bad{color:var(--danger)}
+.hr{font-size:9px;background:var(--green-dark);color:#fff;border-radius:9px;padding:1px 7px;margin-left:5px;font-weight:700}
+.ask{margin-top:12px;border:1px solid #F0C090;background:var(--orange-light);border-radius:12px;padding:10px 14px;font-size:14px}
+/* 確認 */
+.card{background:#fff;border:1px solid var(--border);border-top:4px solid var(--orange);border-radius:16px;box-shadow:var(--shadow);margin-top:12px}
+.card.done{border-top-color:var(--green)}
+.card .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 16px;align-items:center}
+.pill{padding:4px 11px;border-radius:14px;font-size:12px;font-weight:700;border:1px solid}
+.pill.y{background:var(--green-light);color:var(--green-dark);border-color:#A8D5AA}
+.pill.no{background:var(--orange-light);color:#A85A0C;border-color:#F0C090}
+.cf{padding:7px 16px;border:2px solid var(--confirm);border-radius:20px;background:var(--confirm-light);color:#24659f;font-weight:700;font-size:13px}
+.cf.y{background:var(--confirm);color:#fff}
+.body{padding:0 16px 14px;font-size:13px;color:var(--text-light)}
+</style></head><body><main>
+<h1>画面見本</h1>
+<p class="lead">名前と記録はすべて見本用です。ボタンやマスは押して試せます（保存はされません）。</p>
+
+<h2>1. 職員の画面：自分のカレンダー（スマホ）</h2>
+<p class="lead">先生には自分の分だけが見えます。</p>
+<div class="screen phone">
+  <div class="bar"><span>🌻 記入状況</span><span>先生A</span></div>
+  <div class="pad">
+    <div class="month"><button class="btn" aria-label="前の月">◀</button>2026年11月<button class="btn" aria-label="次の月">▶</button></div>
+    <div class="sum"><div class="s-x">未記入<strong id="sx"></strong>日</div><div class="s-d">下書き<strong id="sd"></strong>日</div></div>
+    <div class="cal" id="cal"></div>
+    <div class="note" id="note" aria-live="polite">日付を押すと、その日の動きがここに出ます。</div>
+  </div>
+  <div class="pnav"><span><em>✏️</em>入力</span><span><em>📋</em>記録</span><span class="on"><em>📅</em>記入状況</span><span><em>📓</em>ホーム</span><span><em>📢</em>お知らせ</span><span><em>⚙️</em>設定</span></div>
+</div>
+
+<h2>2. 管理者の画面：全員の一覧（パソコン）</h2>
+<p class="lead">園長・副園長・顧問には全員分が見えます。× を押すと「休」にでき、もう一度押すと戻せます。</p>
+<div class="screen">
+  <div class="bar"><span>🌻 記入状況</span><span>園長</span></div>
+  <div class="pad">
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><button class="btn" aria-label="前の月">◀</button><b>2026年11月</b><button class="btn" aria-label="次の月">▶</button></div>
+      <div class="row"><button class="btn on" data-f="all">全員</button><button class="btn" data-f="hr">担任のみ</button><button class="btn">🏖 休園日の登録</button></div>
+    </div>
+    <div class="ask row" id="ask"><span style="flex:1;min-width:220px"><b>11月24日（火）</b>は誰も書いていません。休園日ですか？</span><button class="btn" id="yes">休園日にする</button></div>
+    <div class="wrap"><table id="tbl"></table></div>
+    <div class="legend"><span><b class="s-o">○</b>提出済み</span><span><b class="s-d">△</b>下書き</span><span><b class="s-x">×</b>未記入</span><span><b class="s-r">休</b>お休み</span></div>
+    <div class="note" id="note2" aria-live="polite">マスを押すと、その動きがここに出ます。</div>
+  </div>
+</div>
+
+<h2>3. 園長・副園長の確認</h2>
+<p class="lead">2人分を別々に表示します。両方そろうと上の線が緑になります。ログイン中の人を切り替えて試せます。</p>
+<div class="row"><span style="font-size:13px">ログイン中：</span><button class="btn on" data-me="p">園長</button><button class="btn" data-me="v">副園長</button></div>
+<div id="cards"></div>
+</main>
+<script>
+const W=['日','月','火','水','木','金','土'],off=new Set([3,23]),TODAY=27;let closed=new Set();
+const wd=d=>(d-1)%7,isOff=d=>[0,6].includes(wd(d))||off.has(d)||closed.has(d);
+const staff=[{n:'先生A',hr:1,x:[12,20],d:[6],l:[]},{n:'先生B',hr:1,x:[],d:[],l:[5]},{n:'先生C',hr:1,x:[4,5,11,13,16,17,26],d:[9,10],l:[]},{n:'先生D',hr:0,x:[],d:[],l:[]},{n:'先生E',hr:0,x:[25],d:[],l:[18,19]}];
+function st(s,d){if(isOff(d)||s.l.includes(d))return'r';if(d===24)return'x';if(d>=TODAY)return'';if(s.x.includes(d))return'x';if(s.d.includes(d))return'd';return'o'}
+const M={o:'○',d:'△',x:'×',r:'休'},$=i=>document.getElementById(i),count=(s,k)=>{let c=0;for(let d=1;d<=30;d++)if(st(s,d)===k)c++;return c};
+function cal(){const s=staff[0];$('sx').textContent=count(s,'x');$('sd').textContent=count(s,'d');
+ $('cal').innerHTML=W.map(w=>`<div class="w">${w}</div>`).join('')+Array.from({length:30},(_,i)=>{const d=i+1,k=st(s,d);return`<button class="d ${k?'s-'+k:'none'} ${d===TODAY?'today':''}" data-d="${d}" data-k="${k}">${d}<i>${k==='r'&&off.has(d)?'祝':M[k]||'&nbsp;'}</i></button>`}).join('')}
+$('cal').onclick=e=>{const b=e.target.closest('.d');if(!b)return;const d=b.dataset.d;$('note').textContent=`11月${d}日：`+({o:'提出した日誌を開きます。',d:'下書きの続きを開きます。',x:'この日の入力画面を開きます。',r:'お休みの日です。'}[b.dataset.k]||(d==TODAY?'今日の入力画面を開きます。':'これからの日です。'))};
+let hr=false;
+function tbl(){const D=Array.from({length:30},(_,i)=>i+1);
+ $('tbl').innerHTML=`<thead><tr><th class="n">先生</th>${D.map(d=>`<th class="${isOff(d)?'off':''}">${d}<br>${off.has(d)?'祝':W[wd(d)]}</th>`).join('')}<th>未記入</th></tr></thead><tbody>`+staff.map((s,i)=>{if(hr&&!s.hr)return'';const c=count(s,'x');return`<tr><td class="n">${s.n}${s.hr?'<span class="hr">担任</span>':''}</td>${D.map(d=>{const k=st(s,d);return`<td>${k?`<button class="s-${k}" data-i="${i}" data-d="${d}" data-k="${k}" aria-label="${s.n} ${d}日 ${M[k]}">${M[k]}</button>`:''}</td>`}).join('')}<td class="t ${c?'bad':''}">${c}日</td></tr>`}).join('')+'</tbody>'}
+$('tbl').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=staff[b.dataset.i],d=+b.dataset.d,k=b.dataset.k;let t='';
+ if(k==='x'){s.l.push(d);t='お休みにしました。'}else if(k==='r'&&s.l.includes(d)){s.l=s.l.filter(v=>v!==d);t='お休みを取り消しました。'}else t={o:'この日の日誌を開きます。',d:'下書きがあります（中身は本人だけが見られます）。',r:'土日祝・休園日です。'}[k];
+ $('note2').textContent=`${s.n} 11月${d}日：${t}`;tbl();cal()};
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{hr=b.dataset.f==='hr';document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));tbl()});
+$('yes').onclick=()=>{closed.add(24);$('ask').remove();$('note2').textContent='11月24日を休園日にしました。';tbl();cal()};
+let me='p';const R={p:'園長',v:'副園長'},cs=[{t:'2026年11月6日（金）',s:'先生B',p:'11/6',v:'11/7'},{t:'2026年11月5日（木）',s:'先生A',p:'11/6',v:''},{t:'2026年11月4日（水）',s:'先生D',p:'',v:''}];
+function cards(){$('cards').innerHTML=cs.map((c,i)=>`<div class="card ${c.p&&c.v?'done':''}"><div class="h"><div class="row"><b>${c.t}</b><span class="pill y">${c.s}</span>${['p','v'].map(r=>`<span class="pill ${c[r]?'y':'no'}">${R[r]} ${c[r]?'✓ '+c[r]:'未確認'}</span>`).join('')}</div><button class="cf ${c[me]?'y':''}" data-i="${i}">${c[me]?'✓ '+R[me]+'確認済み':'✔ '+R[me]+'として確認'}</button></div><div class="body">今日のねらい：秋の自然に親しむ</div></div>`).join('')}
+$('cards').onclick=e=>{const b=e.target.closest('.cf');if(b){const c=cs[b.dataset.i];c[me]=c[me]?'':'11/27';cards()}};
+document.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>{me=b.dataset.me;document.querySelectorAll('[data-me]').forEach(x=>x.classList.toggle('on',x===b));cards()});
+cal();tbl();cards();
+</script></body></html>
