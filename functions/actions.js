@@ -118,6 +118,7 @@ async function createStaff({ name, role, grade = null, pin }, { token }){
   const id = 'u' + Date.now(), given = pin ?? newPin();
   await secret(id).set(makeSecret(given, 'reset', PIN_PEPPER.value()));
   await user(id).create({ id, name: name.trim(), role, grade });
+  listCache = null;
   return { id, pin: given };
 }
 
@@ -132,6 +133,7 @@ async function deleteStaff({ userId }, { token }){
   });
   await forget(userId);
   await auth.deleteUser(userId).catch(e => { if (e.code !== 'auth/user-not-found') throw e; });
+  listCache = null;
   return { ok: true };
 }
 
@@ -169,6 +171,7 @@ async function importBackup(data, { token }){
     batch.set(db.doc(`${IMPORTS[kind]}/${id}`), doc);
   }
   await batch.commit();
+  listCache = null;
   const ids = items.filter(x => x.kind === 'users').map(x => x.id);
   const has = ids.length ? await db.getAll(...ids.map(secret)) : [];
   return { ok: true, needPin: ids.filter((_, i) => !has[i].exists) };
