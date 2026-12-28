@@ -627,7 +627,7 @@ button.st-day{cursor:pointer;}
   color:white;padding:12px 28px;border-radius:28px;font-size:14px;font-weight:600;
   box-shadow:0 6px 24px rgba(43,68,25,0.4);
   transition:transform 0.35s cubic-bezier(0.34,1.56,0.64,1),opacity 0.35s ease;
-  z-index:999;white-space:nowrap;border:2px solid var(--sun);
+  z-index:999;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5;border:2px solid var(--sun);
   pointer-events:none;
 }
 .toast.show{transform:translateX(-50%) translateY(0);opacity:1;pointer-events:auto;}
@@ -2360,6 +2360,7 @@ async function enterApp(userId,cacheKey){
   document.body.classList.add('logged-in');
   document.documentElement.classList.remove('pre-auth');
   onLogin();
+  restoreTyped();
   return true;
 }
 
@@ -2589,6 +2590,7 @@ function stopAutoLogoutWatcher() {
 // keepSession: 別のタブで別の人が入った時、その人のログインは消さない
 function logout({keepSession=false}={}){
   closeTempPin();
+  if(putAwayTyped()) showToast('✏️ 書きかけの文章があります。アプリを閉じずに、同じ人がもう一度ログインすると戻ります',8000);
   _pullWarned=false;
   stopAutoLogoutWatcher();
   currentUser=null;pinBuffer='';loginSelectedUser=null;
@@ -4530,6 +4532,63 @@ function hasUnsavedInput(){
   const saved=entries.find(e=>ownsEntry(currentUser,e)&&e.date===document.getElementById('input-date').value);
   return !saved||ids.some(id=>text(id)!==(saved[INPUT_FIELDS[id]]||''));
 }
+// --- 書きかけの文章（端末には保存せず、画面を開いている間だけ持ち主ごとに覚える） ---
+const DIARY_IDS=['input-date','input-weather',...Object.keys(INPUT_FIELDS)];
+const HD_ACT_IDS=['hd-14-30-junior','hd-14-30-middle','hd-14-30-senior','hd-snack','hd-15-30-all'];
+const HD_IDS=['hd-date','hd-weather','hd-early','hd-late',...HD_ACT_IDS,'hd-shared','hd-from-school','hd-from-parents','hd-lost','hd-children-notes',
+  'hd-1530','hd-1630','hd-1730','hd-1830','hd-total-manual'];
+const NOTICE_IDS=['notice-title','notice-body'];
+const SECRET_IDS=['pin-current','pin-new','pin-confirm','new-user-name','new-user-pin'];
+let _hdSaved=''; // ホーム日誌を保存した時・読み込んだ時の中身
+const _typedKeep=new Map(); // 職員の番号 → 書きかけ
+function readFields(ids){ return Object.fromEntries(ids.map(id=>[id,document.getElementById(id)?.value||''])); }
+function writeFields(values){ for(const id in values){ const el=document.getElementById(id); if(el) el.value=values[id]; } }
+function clearFields(ids){
+  for(const id of ids){
+    const el=document.getElementById(id);
+    if(el) el.value=el.options?([...el.options].find(o=>o.defaultSelected)||el.options[0])?.value||'':el.defaultValue||'';
+  }
+}
+function hdDuty(){ return ['early','late','main'].map(k=>[...document.querySelectorAll(`.hd-duty-check-${k}:checked`)].map(c=>c.value).join(',')); }
+function readHd(){ return {fields:readFields(HD_IDS),duty:hdDuty()}; }
+function hasUnsavedHd(){
+  const hd=readHd();
+  const any=HD_IDS.some(id=>id!=='hd-date'&&id!=='hd-weather'&&hd.fields[id].trim())||hd.duty.some(Boolean);
+  return any&&JSON.stringify(hd)!==_hdSaved;
+}
+function hasUnsavedNotice(){ return NOTICE_IDS.some(id=>(document.getElementById(id)?.value||'').trim())||_noticeFiles.length>0; }
+function hasAnyUnsaved(){
+  return !!currentUser&&(hasUnsavedInput()||hasUnsavedHd()||hasUnsavedNotice()||[...document.querySelectorAll('.comment-input-area textarea')].some(t=>t.value.trim()));
+}
+function setNoticeRanges(set){
+  noticeSelectedRanges=set;
+  document.querySelectorAll('#notice-range-wrap .range-opt').forEach(o=>o.classList.toggle('selected',set.has(o.getAttribute('onclick').match(/'(\w+)'/)[1])));
+}
+// ログアウトの時: 次の人に見えないよう入力欄を空にする。書きかけは持ち主の分として覚え、あれば true を返す
+function putAwayTyped(){
+  const keep={};
+  if(currentUser){
+    if(hasUnsavedInput()) keep.diary=readFields(DIARY_IDS);
+    if(hasUnsavedHd()) keep.hd=readHd();
+    if(hasUnsavedNotice()) keep.notice={fields:readFields(NOTICE_IDS),files:_noticeFiles,ranges:noticeSelectedRanges};
+  }
+  clearFields([...DIARY_IDS,...HD_IDS,...NOTICE_IDS,...SECRET_IDS]);
+  hdRenderDutySelect(); hdUpdateTotal(); _hdSaved='';
+  _noticeFiles=[]; renderNoticeFilePreview(); setNoticeRanges(new Set(['all']));
+  const any=Object.keys(keep).length>0;
+  if(any) _typedKeep.set(currentUser.id,keep);
+  return any;
+}
+// ログインの時: 本人の書きかけだけを戻す
+function restoreTyped(){
+  const keep=_typedKeep.get(currentUser?.id);
+  if(!keep) return;
+  _typedKeep.delete(currentUser.id);
+  if(keep.diary){ writeFields(keep.diary); updateWeekday(); }
+  if(keep.hd){ hdInitActivityTable(); writeFields(keep.hd.fields); hdRenderDutySelect(...keep.hd.duty); hdUpdateTotal(); }
+  if(keep.notice){ writeFields(keep.notice.fields); _noticeFiles=keep.notice.files; renderNoticeFilePreview(); setNoticeRanges(keep.notice.ranges); }
+  showToast('✏️ 書きかけの文章を戻しました（'+[keep.diary&&'日誌',keep.hd&&'ホーム日誌',keep.notice&&'お知らせ'].filter(Boolean).join('・')+'）',5000);
+}
 function confirmDiscardInput(){
   return !hasUnsavedInput()||confirm('入力中の内容があります。消して別の日を開きますか？');
 }
@@ -4716,7 +4775,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261228-004'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261228-005'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
@@ -4733,6 +4792,7 @@ function showUpdateBanner() {
 }
 
 function forceReload() {
+  if(hasAnyUnsaved()&&!confirm('書きかけの文章があります。このまま更新すると消えます。\n\n残したい時は「キャンセル」を押し、下書き保存や投稿をしてから更新してください。\n\n更新しますか？')) return;
   // Clear all caches and reload
   if('caches' in window) {
     caches.keys().then(names => names.forEach(n => caches.delete(n)));
@@ -5394,8 +5454,11 @@ function hdInitActivityTable() {
     </td>
   </tr>`;
 
+  // 別の画面から戻った時などに、書きかけの活動記録と担当を消さない
+  const typed = readFields(HD_ACT_IDS), duty = hdDuty();
   tbody.innerHTML = row1430 + row1500 + row1530;
-  hdRenderDutySelect();
+  writeFields(typed);
+  hdRenderDutySelect(...duty);
 }
 
 function hdShowTab(tab) {
@@ -5472,8 +5535,7 @@ function _resetHdForm() {
   });
 
   // チェックボックス（担当者）
-  document.querySelectorAll('.hd-duty-check-early, .hd-duty-check-late')
-    .forEach(cb => cb.checked = false);
+  hdRenderDutySelect();
 
   // その他テキストエリア
   ['hd-shared','hd-from-school','hd-from-parents','hd-lost','hd-children-notes'].forEach(id => {
@@ -5541,6 +5603,7 @@ function loadDraftToForm(id) {
     });
 
     hdUpdateTotal();
+    _hdSaved = JSON.stringify(readHd());
     showToast('📝 下書きを読み込みました');
   }, 100);
 }
@@ -5550,6 +5613,7 @@ async function saveDraftHomeDiary() {
   const entry = _buildHdEntry();
   if (!entry) return;
 
+  const sent = JSON.stringify(readHd());
   entry.isDraft = true;
   entry.lastEditedBy = currentUser?.name || '';
   entry.lastEditedAt = new Date().toISOString();
@@ -5594,6 +5658,7 @@ async function saveDraftHomeDiary() {
   homeDiaryEntries.push(entry);
   homeDiaryEntries.sort((a,b) => b.date.localeCompare(a.date));
   saveLocal();
+  _hdSaved = sent;
   showToast('📝 下書きを保存しました（全員に共有されました）');
 }
 
