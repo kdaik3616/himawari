@@ -26,8 +26,8 @@ for (const c of ['h_secrets', 'h_limits', 'h_devices', 'unknown']) {
   await both(c + ' を読む', d => d.get(c + '/ua'), [], ['u1', 'ua', null]);
   await both(c + ' に書く', d => d.set(c + '/ua', { x: 1 }, { stamp: false }), [], ['u1', 'ua', null]);
 }
-await both('日誌1001を読む', d => d.get('h_entries/1001'), ['ua', 'ud', ...MGR], ['ub', 'ue', ...OUT]);
-await both('日誌の全件一覧', d => d.list('h_entries'), ['u2', 'u3', 'ud'], ['ua', 'ue']);
+await both('日誌1001を読む', d => d.get('h_entries/1001'), ['ua', ...MGR], ['ub', 'ud', 'ue', ...OUT]);
+await both('日誌の全件一覧', d => d.list('h_entries'), ['u2', 'u3'], ['ua', 'ud', 'ue']);
 await both('自分の日誌の一覧', d => d.list('h_entries', ['staffId', 'EQUAL', 'ua']), ['ua'], ['ub']);
 
 // 日誌の作成
