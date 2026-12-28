@@ -60,6 +60,23 @@ await test('Excel: 確認者・投稿者・役職の名前が正しく出る', (
   const cell = n => row[head.indexOf(n)];
   assert.match(cell('確認者'), /^園長さん\(/);
   assert.match(cell('コメント'), /園長さん: 良いですね/);
-  assert.equal(cell('年齢/クラス'), '副園長');
+  assert.equal(cell('現在の担当'), '副園長');
+});
+await test('Excel: 退職した先生の日誌も選べて、担当は「退職など」と出る', () => {
+  const list = [{ staff: '先生A', date: '2026-11-05' }, { staff: '辞めた先生', date: '2026-11-04' }, { staff: '辞めた先生', date: '2026-11-06' }, { staff: '下書きだけの人', isDraft: true }];
+  const { buildExcelData, excelStaffNames } = loadFunctions(['buildExcelData', 'excelStaffNames'], { users: [{ name: '先生A', role: 'senior' }, { name: '先生B', role: 'free' }], entries: list });
+  assert.deepEqual(excelStaffNames(), { current: ['先生A', '先生B'], past: ['辞めた先生'] });
+  const [head, first] = buildExcelData(list.slice(0, 2));
+  assert.equal(first[head.indexOf('担当者')], '辞めた先生');
+  assert.equal(first[head.indexOf('現在の担当')], '退職など');
+});
+await test('Excel: 見出しの行は固定、ほかの行は折り返しの書式が付く', () => {
+  const { excelSheetXml, excelStylesXml } = loadFunctions(['excelSheetXml', 'excelStylesXml']);
+  const sheet = excelSheetXml('<sheetViews><sheetView workbookViewId="0"/></sheetViews><c r="A1" t="str"><v>a</v></c><c r="R1" t="str"/><c r="A2"><v>1</v></c><c r="B11" t="str"><v>&lt;c r="A1"</v></c>');
+  assert.match(sheet, /<sheetView workbookViewId="0"><pane [^>]*topLeftCell="A2"[^>]*state="frozen"\/><\/sheetView>/);
+  assert.deepEqual(sheet.match(/<c r="[A-Z]+\d+" s="\d"/g), ['<c r="A1" s="2"', '<c r="R1" s="2"', '<c r="A2" s="1"', '<c r="B11" s="1"']);
+  const styles = excelStylesXml('<fonts count="1"><font/></fonts><fills count="2"><fill/><fill/></fills><borders count="1"><border/></borders><cellXfs count="1"><xf/></cellXfs>');
+  for (const [tag, n] of [['fonts', 3], ['fills', 3], ['borders', 2], ['cellXfs', 3]]) assert.ok(styles.includes(`<${tag} count="${n}">`), tag);
+  assert.equal(styles.match(/wrapText="1"/g).length, 2);
 });
 finish();
