@@ -1837,6 +1837,13 @@ button.st-day{cursor:pointer;}
               </div>
             </div>
           </div>
+          <div class="section-card">
+            <div class="section-header sh-green">🔄 アプリの更新</div>
+            <div class="section-body">
+              <p style="font-size:13px;color:var(--text-light);margin-bottom:14px;">新しい版が出ていないか確認できます。</p>
+              <button class="btn-secondary" onclick="manualCheckUpdate()">🔄 更新を確認</button>
+            </div>
+          </div>
           <div class="section-card" id="trash-card" style="display:none;">
             <div class="section-header sh-green">🗑 ゴミ箱（管理者のみ）</div>
             <div class="section-body">
@@ -1844,14 +1851,13 @@ button.st-day{cursor:pointer;}
               <button class="btn-secondary" onclick="openTrash()">🗑 ゴミ箱を開く</button>
             </div>
           </div>
-          <div class="section-card" id="staff-management-card">
-            <div class="section-header sh-green">🗂 バックアップ・データ管理</div>
+          <div class="section-card" id="backup-card" style="display:none;">
+            <div class="section-header sh-green">🗂 バックアップ・データ管理（管理者のみ）</div>
             <div class="section-body">
               <p style="font-size:13px;color:var(--text-light);margin-bottom:14px;">全データをJSONとしてエクスポートできます。</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button class="btn-secondary" onclick="manualCheckUpdate()">🔄 更新を確認</button>
               <button class="btn-secondary" onclick="exportJSON()">📥 JSONエクスポート</button>
-                <button class="btn-secondary" id="import-btn" onclick="document.getElementById('import-file').click()">📤 JSONインポート</button>
+                <button class="btn-secondary" onclick="document.getElementById('import-file').click()">📤 JSONインポート</button>
                 <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importJSON(event)">
               <button class="btn-secondary" onclick="openExcelModal()">📊 Excelダウンロード</button>
               </div>
@@ -2275,8 +2281,6 @@ const WX={'晴':'☀️','曇':'🌥','雨':'🌧','雪':'❄️','晴時々曇'
   '曇のち雨':'🌥→🌧','雨のち曇':'🌧→🌥','雨のち晴':'🌧→☀️'};
 
 function isAdmin(u){return u&&['principal','advisor','vice_principal'].includes(u.role);}
-// エクスポート・バックアップ権限：管理者＋フリー
-function canExport(u){ return u && ['principal','advisor','vice_principal','free'].includes(u.role); }
 // 保育日誌の閲覧権限：記載した本人・園長・副園長のみ
 // 下書き（isDraft）は本人のみ閲覧可（管理者を含め他人には見せない）
 function canViewEntry(u,entry){
@@ -2904,12 +2908,10 @@ function showView(v){
   if(v==='notices') renderNotices();
   if(v==='users'){ renderUsersTable(); refreshLimitStatus(); }
   if(v==='settings'){
-    const card = document.getElementById('staff-management-card');
-    if(card) card.style.display = canExport(currentUser) ? '' : 'none';
+    const card = document.getElementById('backup-card'); // 全員の日誌を持ち出し・上書きできるため管理者だけ
+    if(card) card.style.display = isAdmin(currentUser) ? '' : 'none';
     const trashCard = document.getElementById('trash-card');
     if(trashCard) trashCard.style.display = isAdmin(currentUser) ? '' : 'none';
-    const importBtn=document.getElementById('import-btn'); // 全員の日誌を上書きできるため管理者だけ
-    if(importBtn) importBtn.style.display = isAdmin(currentUser) ? '' : 'none';
     const ps = document.getElementById('setting-page-size');
     if(ps) ps.value = pageSize===Infinity ? 'all' : String(pageSize);
     renderDataStats();
@@ -4116,7 +4118,7 @@ function printSelected(){
 // EXPORT / IMPORT
 // ==================================================
 function exportJSON(){
-  if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
+  if(!isAdmin(currentUser)){showToast('⚠️ 権限がありません');return;}
   const people=users.map(({pin,...u})=>u);
   const data=JSON.stringify({entries,users:people,notices,dayoff,homediary:homeDiaryEntries},null,2);
   const a=document.createElement('a');
@@ -4670,7 +4672,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261228-001'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261228-002'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
@@ -5170,7 +5172,7 @@ function renderNotices(){
 
 // ===== Excel ダウンロード機能 =====
 function openExcelModal(){
-  if(!canExport(currentUser)){showToast('⚠️ 権限がありません');return;}
+  if(!isAdmin(currentUser)){showToast('⚠️ 権限がありません');return;}
   const today=new Date();
   const firstDay=new Date(today.getFullYear(),today.getMonth(),1);
   document.getElementById('excel-date-from').value=localDateStr(firstDay);
