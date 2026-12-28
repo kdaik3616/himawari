@@ -22,8 +22,8 @@ function device(srv, uid, { idb = new Map(), store = memoryStorage() } = {}){
 }
 const with1 = (name, fn, s) => test(name, async () => { const srv = await startPreview({ seed: s || seed() }); try { await fn(srv); } finally { await srv.close(); } });
 
-await with1('先生は自分の分、管理者とフリーは全員分を受け取る', async srv => {
-  for (const [uid, ids] of [['ua', [1, 3]], ['u1', [1, 2, 3]], ['ud', [1, 2, 3]]]) { const d = device(srv, uid); await d.app.pollData(); eq(d.ids(), ids, uid); }
+await with1('先生とフリーは自分の分、管理者は全員分を受け取る', async srv => {
+  for (const [uid, ids] of [['ua', [1, 3]], ['u1', [1, 2, 3]], ['ud', []]]) { const d = device(srv, uid); await d.app.pollData(); eq(d.ids(), ids, uid); }
 });
 await with1('変化がなければ記録を読まない', async srv => {
   const d = device(srv, 'u1'); await d.app.pollData(); const n = d.reqs.length; await d.app.pollData(); eq(d.reqs.length, n);

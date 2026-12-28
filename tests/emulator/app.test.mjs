@@ -75,7 +75,7 @@ await test('職員管理：追加・改名・役職変更・番号・削除', as
   await boss.app.deleteUser(u.id); await settle(); await n.poll(); eq(n.ctx.currentUser, null); await settle(); clean(boss);
 });
 await test('バックアップの書き出しと読み込みで、同じ内容に戻る', async () => {
-  await reset(); const boss = await login('u1'), free = await login('ud'); eq(free.ctx.entries.length, 3); free.app.exportJSON(); const text = await free.ctx.blob.text(); const before = JSON.stringify((await admin.list('h_entries')).body.map(({ updatedAt, ...e }) => e));
+  await reset(); const boss = await login('u1'), free = await login('ud'); eq([boss.ctx.entries.length, free.ctx.entries.length], [3, 0]); boss.app.exportJSON(); const text = await boss.ctx.blob.text(); const before = JSON.stringify((await admin.list('h_entries')).body.map(({ updatedAt, ...e }) => e));
   await admin.update('h_entries/1001', { activity: '壊れた' }); boss.app.importJSON({ target: { files: [text] } }); await boss.ctx.reading; assert.match(boss.last(), /読み込みました/);
   eq(JSON.stringify((await admin.list('h_entries')).body.map(({ updatedAt, ...e }) => e)).length, before.length); await settle(); await boss.poll(); eq(boss.entry(1001).activity, '見本の活動1001'); clean(boss, free);
 });

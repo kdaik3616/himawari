@@ -153,7 +153,7 @@ export async function startPreview({ port = 0, seed = defaultSeed() } = {}){
       if (verb) {
         const body = JSON.parse(raw), q = body.structuredQuery || body.structuredAggregationQuery.structuredQuery;
         const own = (q.where?.compositeFilter.filters || []).some(f => f.fieldFilter.field.fieldPath === 'staffId' && value(f.fieldFilter.value) === uid);
-        if (uid && q.from[0].collectionId === 'h_entries' && !own && !isManager(uid) && get('h_users', uid).role !== 'free') return error(403, 'PERMISSION_DENIED');
+        if (uid && q.from[0].collectionId === 'h_entries' && !own && !isManager(uid)) return error(403, 'PERMISSION_DENIED');
         const rows = select(q), readTime = new Date(now()).toISOString();
         if (verb === 'runAggregationQuery') return send(200, [{ result: { aggregateFields: { n: { integerValue: String(rows.length) } } }, readTime }]);
         return send(200, rows.length ? rows.map(document => ({ document, readTime })) : [{ readTime }]);

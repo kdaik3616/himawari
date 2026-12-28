@@ -687,20 +687,20 @@ button.st-day{cursor:pointer;}
   .print-col-value{font-size:calc(6.5pt * var(--fs,1));line-height:1.2;white-space:pre-wrap;}
 
   /* HOME DIARY PRINT – 常に横並び固定 */
-  .hdp-page{font-family:'Noto Sans JP',sans-serif;font-size:7pt;width:100%;height:auto;page-break-inside:avoid;break-inside:avoid;display:flex;flex-direction:column;}
+  .hdp-page{font-family:'Noto Sans JP',sans-serif;font-size:7pt;width:100%;height:auto;page-break-inside:avoid;break-inside:avoid;display:flex;flex-direction:column;box-sizing:border-box;padding-bottom:1mm;}
   .hdp-header{display:flex;gap:6mm;padding:1.5mm;border-bottom:2pt solid #000;margin-bottom:1mm;font-weight:bold;font-size:9pt;}
   .hdp-body{display:flex;flex-direction:row;gap:4mm;flex:1;}
   .hdp-left{flex:0 0 65%;display:flex;flex-direction:column;}
   .hdp-right{flex:1;min-width:0;border:1pt solid #000;display:flex;flex-direction:column;overflow:hidden;}
   .hdp-table{width:100%;border-collapse:collapse;flex:1;}
-  .hdp-cell{border:1pt solid #000;padding:0.8mm 1mm;vertical-align:top;font-size:7pt;min-height:12mm;}
+  .hdp-cell{border:1pt solid #000;padding:0.8mm 1mm;vertical-align:top;font-size:calc(7pt * var(--fs,1));min-height:12mm;}
   .hdp-time{border:1pt solid #000;padding:1.5mm;text-align:center;font-size:8.5pt;width:14mm;white-space:nowrap;font-weight:bold;}
   .hdp-th-main{border:1pt solid #000;padding:1.5mm;text-align:center;background:#f0f0f0;font-size:9pt;font-weight:bold;}
   .hdp-th{border:1pt solid #000;padding:1.5mm;text-align:center;background:#f9f9f9;font-size:9pt;font-weight:bold;}
   .hdp-rs{border-bottom:1pt solid #000;padding:1mm 1.5mm;}
   .hdp-rs-flex{flex:1;border-bottom:none;}
   .hdp-rl{font-size:8pt;color:#444;font-weight:bold;margin-bottom:1mm;}
-  .hdp-rv{font-size:7pt;min-height:6mm;white-space:pre-wrap;line-height:1.2;}
+  .hdp-rv{font-size:calc(7pt * var(--fs,1));min-height:6mm;white-space:pre-wrap;line-height:1.2;}
   .hdp-duty{display:flex;flex-wrap:wrap;gap:2px;margin-top:1mm;max-width:100%;}
   .hdp-duty-name{border:1pt solid #000;border-radius:50%;padding:0.5mm 1.5mm;font-size:7.5pt;white-space:nowrap;}
   .hdp-count{border-collapse:collapse;width:65%;margin-top:2mm;margin-left:auto;}
@@ -2210,14 +2210,14 @@ function resetData(){
 // ===== 変わった分だけを受け取る =====
 function newPullMeta(){ return {since:{},counted:{},scope:''}; } // since: 前回のサーバー時刻、counted: 件数を比べた日、scope: 誰の日誌を持っているか
 let pullMeta=newPullMeta();
-function readsAll(u){ return isAdmin(u)||u.role==='free'; }
+
 function mergeChanges(list,docs){
   const ids=new Set(docs.map(d=>String(d.id)));
   return [...list.filter(x=>!ids.has(String(x.id))),...docs.filter(d=>!d.deleted)];
 }
 // 返り値の merge(今の一覧) が新しい一覧、done() で受け取った印を付ける
 async function pullChanges(name,coll,current){
-  const staffId=name==='entries'&&!readsAll(currentUser)?currentUser.id:undefined;
+  const staffId=name==='entries'&&!isAdmin(currentUser)?currentUser.id:undefined;
   const today=localDateStr(), since=pullMeta.since[name];
   const done=at=>()=>{ pullMeta.since[name]=at; pullMeta.counted[name]=today; };
   if(since){
@@ -4064,24 +4064,34 @@ function buildPrintDay(e){
   </div>`;
 }
 
-// 1日分が枠に収まる最大の文字の大きさ（1=ふだんの大きさ）を探して当てる。収まらなければ 0 を返す
+// 枠に収まる最大の文字の大きさ（1=ふだんの大きさ）を探して当てる。収まらなければ 0 を返す
+// layouts は列の幅の候補。文章の多い列を広げて、なるべく文字を小さくしない
+function biggestFit(fits,layouts){
+  let best=0, bestLayout=layouts[0];
+  for(const layout of layouts){
+    if(fits(1,layout)) return 1;
+    if(!fits(best||0.3,layout)) continue;
+    let lo=best||0.3, hi=1;
+    while(hi-lo>0.01){ const mid=(lo+hi)/2; if(fits(mid,layout)) lo=mid; else hi=mid; }
+    best=lo; bestLayout=layout;
+  }
+  fits(best||0.3,bestLayout);
+  return best;
+}
+const noOverflow=el=>el.scrollHeight<=el.clientHeight+1;
 function fitPrintDay(day){
   const body=day.querySelector('.print-body'), act=day.querySelector('.print-col-activity'), sup=day.querySelector('.print-col-support');
-  const fits=(size,[a,b])=>{
+  return biggestFit((size,[a,b])=>{
     day.style.setProperty('--fs',size); act.style.flexBasis=a+'%'; sup.style.flexBasis=b+'%';
-    return day.scrollHeight<=day.clientHeight+1&&body.scrollHeight<=body.clientHeight+1;
-  };
-  let best=0, bestCols=[30,35];
-  // 列の幅も、文章の多い列を広げて試す（なるべく文字を小さくしないため）
-  for(const cols of [[30,35],[25,45],[20,55],[20,40],[40,30],[50,25],[20,30]]){
-    if(fits(1,cols)) return 1;
-    if(!fits(best||0.3,cols)) continue;
-    let lo=best||0.3, hi=1;
-    while(hi-lo>0.01){ const mid=(lo+hi)/2; if(fits(mid,cols)) lo=mid; else hi=mid; }
-    best=lo; bestCols=cols;
-  }
-  fits(best||0.3,bestCols);
-  return best;
+    return noOverflow(day)&&noOverflow(body);
+  },[[30,35],[25,45],[20,55],[20,40],[40,30],[50,25],[20,30]]);
+}
+function fitHomeDiary(page){
+  const left=page.querySelector('.hdp-left'), right=page.querySelector('.hdp-right');
+  return biggestFit((size,width)=>{
+    page.style.setProperty('--fs',size); left.style.flexBasis=width+'%';
+    return noOverflow(page)&&noOverflow(right);
+  },[65,50,75,40]);
 }
 // 2日分を並べると文字が小さくなりすぎる時は、1日1枚に分ける
 function layoutPrintPages(content){
@@ -4092,11 +4102,12 @@ function layoutPrintPages(content){
     for(const d of days.slice(1).reverse()){ const p=page.cloneNode(false); p.append(d); page.after(p); }
     for(const d of days) if(!fitPrintDay(d)) ok=false;
   }
+  for(const page of content.querySelectorAll('.hdp-page')) if(!fitHomeDiary(page)) ok=false;
   if(!ok) showToast('⚠️ 長すぎて1枚に収まらない日誌があります',6000);
 }
 // 文字を縮めたページだけ、縮めた分だけ画像を細かくする（ふだんのページの容量は変えない）
 function printScale(page){
-  const sizes=[...page.querySelectorAll('.print-day')].map(d=>Number(d.style.getPropertyValue('--fs'))||1);
+  const sizes=[page,...page.querySelectorAll('.print-day')].map(d=>Number(d.style.getPropertyValue('--fs'))||1);
   return Math.min(2.4,1.2/Math.min(1,...sizes));
 }
 async function doPrint(list){
@@ -4674,7 +4685,7 @@ async function pollOnce(){
   if(currentUser!==me) return;
   if(nu?.docs.length){ applyUsers(nu.docs); localSyncMeta.users=sync.users||0; }
   if(!currentUser) return;
-  const user=currentUser, scope=readsAll(user)?'all':user.id;
+  const user=currentUser, scope=isAdmin(user)?'all':user.id;
   if(pullMeta.scope!==scope){ entries=[]; delete pullMeta.since.entries; localSyncMeta.entries=-1; pullMeta.scope=scope; }
 
   const today=localDateStr();
@@ -4775,7 +4786,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261228-005'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261228-006'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
@@ -5844,9 +5855,20 @@ function _buildHdpHTML(id){
       </table>
     </div>`};
 }
+// ホーム日誌の印刷は画像にしないため、紙と同じ寸法（@media print の .hdp-page）で測ってから渡す
+function fitForPaper(html){
+  const wrap=document.createElement('div');
+  wrap.style.cssText='position:fixed;left:-9999px;top:0;width:328mm;';
+  wrap.innerHTML='<style>'+_getPrintCSS()+'.hdp-page{height:177mm;}</style><div>'+html+'</div>';
+  document.body.appendChild(wrap);
+  layoutPrintPages(wrap.lastChild);
+  const fitted=wrap.lastChild.innerHTML;
+  wrap.remove();
+  return fitted;
+}
 function printHomeDiary(id){
   const r=_buildHdpHTML(id);if(!r)return;
-  document.getElementById('print-area').innerHTML=r.html;
+  document.getElementById('print-area').innerHTML=fitForPaper(r.html);
   document.body.classList.add('print-active');
   document.body.style.overflow='hidden';
   _isPrinting=true;
