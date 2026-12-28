@@ -1212,6 +1212,9 @@ button.st-day{cursor:pointer;}
   border:2px solid var(--border);border-radius:10px;
   padding:8px 10px;background:var(--cream);
 }
+/* 横に並ばない幅では、終わりの日付を次の行に送る */
+.excel-dates{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.excel-dates input{flex:1 1 150px;width:auto;min-width:0;}
 .excel-staff-checkbox{
   display:flex;align-items:center;gap:8px;padding:6px 4px;
   cursor:pointer;font-size:14px;border-radius:6px;
@@ -4672,7 +4675,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261228-002'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261228-003'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
@@ -5179,14 +5182,22 @@ function openExcelModal(){
   document.getElementById('excel-date-to').value=localDateStr(today);
   
   const list=document.getElementById('excel-staff-list');
-  list.innerHTML=users.map(u=>`
+  const {current,past}=excelStaffNames();
+  const boxes=names=>names.map(n=>`
     <label class="excel-staff-checkbox">
-      <input type="checkbox" value="${u.name}" checked>
-      <span>${u.name}</span>
+      <input type="checkbox" value="${escPlain(n)}" checked>
+      <span>${escPlain(n)}</span>
     </label>
   `).join('');
+  list.innerHTML=boxes(current)+(past.length?'<div class="field-label" style="margin:10px 0 4px;">退職など（今の一覧にいない職員）</div>'+boxes(past):'');
   
   document.getElementById('excel-modal').style.display='flex';
+}
+// 退職して一覧から消えた職員の日誌も、監査で漏れないように選べるようにする
+function excelStaffNames(){
+  const current=users.map(u=>u.name);
+  const past=[...new Set(entries.filter(e=>!e.isDraft&&e.staff&&!current.includes(e.staff)).map(e=>e.staff))].sort();
+  return {current,past};
 }
 function closeExcelModal(){
   document.getElementById('excel-modal').style.display='none';
@@ -5226,7 +5237,11 @@ function downloadExcel(){
     });
   }
   
-  XLSX.writeFile(wb,`保育日誌_${dateFrom}_${dateTo}.xlsx`);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([excelBytes(wb)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download=`保育日誌_${dateFrom}_${dateTo}.xlsx`;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   showToast('📊 Excelをダウンロードしました');
   closeExcelModal();
 }
@@ -5235,7 +5250,7 @@ function buildExcelData(list){
   const roleMap={principal:'園長',advisor:'顧問',vice_principal:'副園長',part_time:'アルバイト',head_teacher:'主任',asst_head:'副主任',senior:'年長',middle:'年中',junior:'年少',sesame:'未満児',staff:'一般',free:'フリー'};
   const getAge=name=>{
     const u=users.find(u=>u.name===name);
-    return u?(roleMap[u.role]||u.role||''):'';
+    return u?(roleMap[u.role]||u.role||''):'退職など';
   };
   const fmtConf=arr=>{
     if(!Array.isArray(arr)||arr.length===0)return '';
@@ -5255,7 +5270,7 @@ function buildExcelData(list){
       return `${tstr}${n}: ${t}`;
     }).join('\n');
   };
-  const headers=['日付','曜日','天気','担当者','年齢/クラス','年度','週のねらい','日のねらい','活動','援助・配慮','主活動','欠席','保護者対応','反省・気づき','エピソード','確認者','コメント','保存日時'];
+  const headers=['日付','曜日','天気','担当者','現在の担当','年度','週のねらい','日のねらい','活動','援助・配慮','主活動','欠席','保護者対応','反省・気づき','エピソード','確認者','コメント','保存日時'];
   const rows=sorted.map(e=>[
     e.date||'',e.weekday||'',e.weather||'',e.staff||'',getAge(e.staff),e.fiscalYear||'',
     e.weeklyGoal||'',e.dailyGoal||'',e.activity||'',e.support||'',e.mainActivity||'',
@@ -5265,9 +5280,41 @@ function buildExcelData(list){
   ]);
   return [headers,...rows];
 }
+// 使っているライブラリは書式を書き出せないため、出来上がったファイルの中身に書き足す
+function excelBytes(wb){
+  const zip=XLSX.CFB.read(new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})),{type:'array'});
+  zip.FullPaths.forEach((path,i)=>{
+    const edit=/\/xl\/styles\.xml$/.test(path)?excelStylesXml:/\/xl\/worksheets\/sheet\d+\.xml$/.test(path)?excelSheetXml:null;
+    if(!edit) return;
+    const file=zip.FileIndex[i];
+    file.content=new TextEncoder().encode(edit(new TextDecoder().decode(new Uint8Array(file.content))));
+    file.size=file.content.length;
+  });
+  return new Uint8Array(XLSX.CFB.write(zip,{fileType:'zip',type:'array',compression:true}));
+}
+// 見出しの行を固定し、見出しは書式2、ほかは書式1にする
+function excelSheetXml(xml){
+  return xml.replace(/<sheetView ([^>]*)\/>/,'<sheetView $1><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView>')
+    .replace(/<c r="([A-Z]+)(\d+)"/g,(m,col,row)=>`${m} s="${row==='1'?2:1}"`);
+}
+function excelStylesXml(xml){
+  const add=(tag,items)=>{ xml=xml.replace(new RegExp(`<${tag} count="(\\d+)">([\\s\\S]*?)</${tag}>`),(m,n,body)=>`<${tag} count="${+n+items.length}">${body}${items.join('')}</${tag}>`); };
+  const line=['left','right','top','bottom'].map(k=>`<${k} style="thin"><color rgb="FFBFBFBF"/></${k}>`).join('');
+  // 日本語の書体にする（英字の書体だと行の高さが足りず、文字の上下が切れる）
+  const font=(bold,color)=>`<font>${bold}<sz val="11"/><color rgb="${color}"/><name val="游ゴシック"/><family val="3"/><charset val="128"/></font>`;
+  add('fonts',[font('','FF000000'),font('<b/>','FFFFFFFF')]);
+  add('fills',['<fill><patternFill patternType="solid"><fgColor rgb="FF3D7045"/><bgColor indexed="64"/></patternFill></fill>']);
+  add('borders',[`<border>${line}<diagonal/></border>`]);
+  add('cellXfs',[
+    '<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>',
+    '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  ]);
+  return xml;
+}
 function setExcelColWidths(ws){
+  ws['!autofilter']={ref:ws['!ref']};
   ws['!cols']=[
-    {wch:12},{wch:6},{wch:6},{wch:14},{wch:12},{wch:8},
+    {wch:12},{wch:8},{wch:12},{wch:14},{wch:12},{wch:8},
     {wch:30},{wch:30},{wch:40},{wch:40},{wch:30},
     {wch:20},{wch:30},{wch:30},{wch:40},{wch:30},{wch:50},{wch:20}
   ];
@@ -5922,7 +5969,7 @@ init();
     <div class="excel-modal-body">
       <div class="field-group" style="margin-bottom:16px;">
         <label class="field-label">📅 期間</label>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="excel-dates">
           <input type="date" id="excel-date-from">
           <span>〜</span>
           <input type="date" id="excel-date-to">
