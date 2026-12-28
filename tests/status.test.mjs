@@ -147,8 +147,13 @@ const eq = assert.deepEqual;
   const { statusTableHtml, ctx } = loadFunctions(['statusTableHtml'], { users, currentUser: users[0], entries: list, dayoff: [{ id: 'leave_ub_2026-11-06', type: 'leave', userId: 'ub', date: '2026-11-06' }], loginOrder: ['ud', 'ua'] });
   const rows = h => [...h.matchAll(/<tr data-row="(\w+)">([\s\S]*?)<\/tr>/g)].map(m => ({ id: m[1], html: m[2] }));
   const all = rows(statusTableHtml('2026-11', false));
-  await test('園長・顧問・副園長の行はなく、職員の並び順に従う', () => eq(all.map(r => r.id), ['ud', 'ua', 'ub', 'uc', 'un']));
-  await test('担任のみに絞れる', () => eq(rows(statusTableHtml('2026-11', true)).map(r => r.id), ['ua', 'ub', 'uc']));
+  await test('園長・顧問・副園長の行はなく、学年順（セサミ→年少→年中→年長）、同じ学年は職員の並び順', () => {
+    eq(all.map(r => r.id), ['ud', 'uc', 'un', 'ub', 'ua']);
+    const more = [U('uf', 'フリーの先生', 'free'), ...users, U('us', 'セサミの先生', 'sesame')]; more[0].writesDiary = true;
+    const { statusTableHtml: table } = loadFunctions(['statusTableHtml'], { users: more, currentUser: users[0], entries: [], dayoff: [], loginOrder: ['uf', 'ud', 'ua'] });
+    eq(rows(table('2026-11', false)).map(r => r.id), ['us', 'ud', 'uc', 'un', 'ub', 'ua', 'uf']);
+  });
+  await test('担任のみに絞れる', () => eq(rows(statusTableHtml('2026-11', true)).map(r => r.id), ['uc', 'ub', 'ua']));
   await test('右端の未記入日数が × の数と一致する', () => {
     for (const r of all.filter(r => r.id !== 'un')) { const n = r.html.split('>×<').length - 1; assert.ok(n > 0); assert.match(r.html, new RegExp('>' + n + '日</td>')); }
   });
