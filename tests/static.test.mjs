@@ -41,6 +41,18 @@ await test('PIN変更の入力欄: 共通の見た目が当たり、数字キー
 await test('見出しには必ず色の帯が付く（白い文字が白い背景に消えないように）', () =>
   assert.deepEqual(html.match(/class="section-header"[^\n]*/g), null));
 
+await test('バックアップと Excel は管理者だけ。「更新を確認」は全員が使える', () => {
+  const card = html.match(/<div class="section-card" id="backup-card" style="display:none;">[\s\S]*?id="data-stats"/)?.[0];
+  assert.ok(card, 'バックアップの欄は、最初は隠しておく');
+  assert.ok(!card.includes('manualCheckUpdate'));
+  assert.equal(html.match(/onclick="manualCheckUpdate\(\)"/g).length, 1);
+  for (const role of ['free', 'senior', 'head_teacher', 'part_time']) for (const name of ['exportJSON', 'importJSON', 'openExcelModal']) {
+    const said = [];
+    loadFunctions([name], { currentUser: { role }, showToast: m => said.push(m) })[name]({});
+    assert.deepEqual(said, ['⚠️ 権限がありません'], role + ' ' + name);
+  }
+});
+
 await test('Excel: 確認者・投稿者・役職の名前が正しく出る', () => {
   const at = '2026-11-06T03:00:00.000Z';
   const { buildExcelData } = loadFunctions(['buildExcelData'], { users: [{ name: '副園長さん', role: 'vice_principal' }] });
