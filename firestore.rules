@@ -7,7 +7,6 @@ service cloud.firestore {
     function isStaff() { return request.auth != null && exists(myDoc()); }
     function me() { return get(myDoc()).data; }
     function isMgr() { return isStaff() && me().role in ['principal', 'vice_principal', 'advisor']; }
-    function readsAll() { return isMgr() || (isStaff() && me().role == 'free'); }
 
     function old() { return resource.data; }
     function new() { return request.resource.data; }
@@ -40,7 +39,7 @@ service cloud.firestore {
           && text('mainActivity') && text('absence') && text('guardian') && text('reflection') && text('episode');
       }
 
-      allow read: if readsAll() || (isStaff() && old().staffId == uid());
+      allow read: if isMgr() || (isStaff() && old().staffId == uid());
       allow create: if isStaff() && stamped() && shaped()
         && new().staffId == uid() && new().staff == me().name
         && new().get('confirmations', []).size() == 0 && new().get('comments', []).size() == 0
