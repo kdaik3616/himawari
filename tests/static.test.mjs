@@ -79,4 +79,11 @@ await test('Excel: 見出しの行は固定、ほかの行は折り返しの書�
   for (const [tag, n] of [['fonts', 3], ['fills', 3], ['borders', 2], ['cellXfs', 3]]) assert.ok(styles.includes(`<${tag} count="${n}">`), tag);
   assert.equal(styles.match(/wrapText="1"/g).length, 2);
 });
+await test('PDFも印刷も、画像にする前に文字が収まるように整える', () => {
+  for (const name of ['_savePDF', 'doPrint']) {
+    const code = decls.get(name), fit = code.indexOf('layoutPrintPages(content)');
+    assert.ok(fit > 0 && fit < code.indexOf('html2canvas(page'), name);
+  }
+  assert.match(html, /\.print-col-value\{font-size:calc\(6\.5pt \* var\(--fs,1\)\)/);
+});
 finish();
