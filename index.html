@@ -4421,9 +4421,9 @@ function statusDateLabel(date){
   return `${Number(date.slice(5,7))}月${Number(date.slice(8))}日（${'日月火水木金土'[new Date(date).getUTCDay()]}）`;
 }
 // 管理者の一覧（行=職員、列=日付）
-// 小さい学年から並べる。同じ学年の中は職員の並び順のまま、学年のない職員は最後
+// 主任を一番上に、続けて小さい学年から並べる。同じ学年の中は職員の並び順のまま、学年のない職員は最後
 function byGrade(list){
-  const rank=u=>{ const i=['sesame','junior','middle','senior'].indexOf(getUserGrade(u)); return i<0?4:i; };
+  const rank=u=>{ if(u.role==='head_teacher') return -1; const i=['sesame','junior','middle','senior'].indexOf(getUserGrade(u)); return i<0?4:i; };
   return [...list].sort((a,b)=>rank(a)-rank(b));
 }
 function statusTableHtml(month,homeroomOnly){
@@ -4786,7 +4786,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261228-006'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261228-007'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;

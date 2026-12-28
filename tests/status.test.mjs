@@ -153,6 +153,13 @@ const eq = assert.deepEqual;
     const { statusTableHtml: table } = loadFunctions(['statusTableHtml'], { users: more, currentUser: users[0], entries: [], dayoff: [], loginOrder: ['uf', 'ud', 'ua'] });
     eq(rows(table('2026-11', false)).map(r => r.id), ['us', 'ud', 'uc', 'un', 'ub', 'ua', 'uf']);
   });
+  await test('日誌を書く主任は、学年の設定や職員の並び順によらず一番上', () => {
+    for (const grade of [undefined, 'mgmt', 'senior']) {
+      const list = [...users.filter(u => u.id !== 'uh'), U('us', 'セサミの先生', 'sesame'), { ...U('uh', '主任', 'head_teacher'), writesDiary: true, grade }];
+      const { statusTableHtml: table } = loadFunctions(['statusTableHtml'], { users: list, currentUser: users[0], entries: [], dayoff: [], loginOrder: ['ud', 'ua'] });
+      eq(rows(table('2026-11', false)).map(r => r.id), ['uh', 'us', 'ud', 'uc', 'un', 'ub', 'ua']);
+    }
+  });
   await test('担任のみに絞れる', () => eq(rows(statusTableHtml('2026-11', true)).map(r => r.id), ['uc', 'ub', 'ua']));
   await test('右端の未記入日数が × の数と一致する', () => {
     for (const r of all.filter(r => r.id !== 'un')) { const n = r.html.split('>×<').length - 1; assert.ok(n > 0); assert.match(r.html, new RegExp('>' + n + '日</td>')); }
