@@ -29,6 +29,18 @@ await test('画面の版とキャッシュの版が同じ（開いたままの�
   assert.equal('himawari-' + script.match(/APP_VERSION = '([^']+)'/)[1], sw.match(/CACHE_NAME = '([^']+)'/)[1]);
 });
 
+await test('PIN変更の入力欄: 共通の見た目が当たり、数字キーボードが出て、数字以外は入らない', () => {
+  assert.equal(html.match(/input\[type=text\],input\[type=password\],input\[type=date\]/g)?.length, 2);
+  for (const id of ['pin-current', 'pin-new', 'pin-confirm']) {
+    const tag = html.match(new RegExp(`<input[^>]*id="${id}"[^>]*>`))[0];
+    assert.match(tag, /inputmode="numeric"/);
+    assert.match(tag, /oninput="this\.value=this\.value\.replace\(\/\\D\/g,''\)"/);
+  }
+});
+
+await test('見出しには必ず色の帯が付く（白い文字が白い背景に消えないように）', () =>
+  assert.deepEqual(html.match(/class="section-header"[^\n]*/g), null));
+
 await test('Excel: 確認者・投稿者・役職の名前が正しく出る', () => {
   const at = '2026-11-06T03:00:00.000Z';
   const { buildExcelData } = loadFunctions(['buildExcelData'], { users: [{ name: '副園長さん', role: 'vice_principal' }] });

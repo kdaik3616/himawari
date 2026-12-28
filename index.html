@@ -345,7 +345,7 @@ html.pre-auth #app{display:flex!important;}
 .field-label{font-size:12px;color:var(--text-light);margin-bottom:5px;font-weight:600;}
 .req{color:var(--orange);}
 
-input[type=text],input[type=date],input[type=month],select,textarea{
+input[type=text],input[type=password],input[type=date],input[type=month],select,textarea{
   width:100%;padding:10px 13px;border:2px solid var(--border);border-radius:10px;
   font-family:'M PLUS Rounded 1c','Noto Sans JP',sans-serif;font-size:14px;
   color:var(--text);background:var(--cream);transition:border-color 0.2s,box-shadow 0.2s;-webkit-appearance:none;
@@ -1048,7 +1048,7 @@ button.st-day{cursor:pointer;}
   .pin-grid{gap:10px;}
 
   /* 16px stops iOS zoom */
-  input[type=text],input[type=date],input[type=month],select,textarea{
+  input[type=text],input[type=password],input[type=date],input[type=month],select,textarea{
     font-size:16px!important;padding:13px 14px;border-radius:12px;min-height:50px;
   }
   textarea{min-height:90px;}
@@ -1720,7 +1720,7 @@ button.st-day{cursor:pointer;}
         <!-- USERS VIEW (admin only) -->
         <div id="view-users" class="view">
           <div class="section-card">
-            <div class="section-header">👥 ユーザー一覧・PIN管理</div>
+            <div class="section-header sh-green">👥 ユーザー一覧・PIN管理</div>
             <div class="section-body">
               <p style="font-size:13px;color:var(--text-light);margin-bottom:14px;">⠿ ドラッグハンドルを掴んで並べ替え・学年移動ができます。名前は直接編集可能です。</p>
               <div id="limit-notice" class="limit-notice" style="display:none;"></div>
@@ -1813,18 +1813,18 @@ button.st-day{cursor:pointer;}
         <!-- SETTINGS VIEW -->
         <div id="view-settings" class="view">
           <div class="section-card">
-            <div class="section-header">🔑 自分のPINを変更</div>
+            <div class="section-header sh-green">🔑 自分のPINを変更</div>
             <div class="section-body">
               <div class="field-row">
-                <div class="field-group"><label class="field-label">現在のPIN</label><input type="password" id="pin-current" maxlength="4" placeholder="現在の4桁PIN"></div>
-                <div class="field-group"><label class="field-label">新しいPIN（4桁）</label><input type="password" id="pin-new" maxlength="4" placeholder="新しい4桁PIN"></div>
-                <div class="field-group"><label class="field-label">確認</label><input type="password" id="pin-confirm" maxlength="4" placeholder="もう一度入力"></div>
+                <div class="field-group"><label class="field-label">現在のPIN</label><input type="password" id="pin-current" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')" placeholder="現在の4桁PIN"></div>
+                <div class="field-group"><label class="field-label">新しいPIN（4桁）</label><input type="password" id="pin-new" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')" placeholder="新しい4桁PIN"></div>
+                <div class="field-group"><label class="field-label">確認</label><input type="password" id="pin-confirm" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')" placeholder="もう一度入力"></div>
               </div>
               <button class="btn-primary" onclick="changePin()">PINを変更</button>
             </div>
           </div>
           <div class="section-card">
-            <div class="section-header">📋 一覧の表示件数</div>
+            <div class="section-header sh-green">📋 一覧の表示件数</div>
             <div class="section-body">
               <div class="field-group">
                 <label class="field-label">記録一覧・ホーム日誌一覧で最初に表示する件数</label>
@@ -1838,14 +1838,14 @@ button.st-day{cursor:pointer;}
             </div>
           </div>
           <div class="section-card" id="trash-card" style="display:none;">
-            <div class="section-header">🗑 ゴミ箱（管理者のみ）</div>
+            <div class="section-header sh-green">🗑 ゴミ箱（管理者のみ）</div>
             <div class="section-body">
               <p style="font-size:13px;color:var(--text-light);margin-bottom:14px;">削除された記録・お知らせ・ホーム日誌を確認し、復元できます。</p>
               <button class="btn-secondary" onclick="openTrash()">🗑 ゴミ箱を開く</button>
             </div>
           </div>
           <div class="section-card" id="staff-management-card">
-            <div class="section-header">🗂 バックアップ・データ管理</div>
+            <div class="section-header sh-green">🗂 バックアップ・データ管理</div>
             <div class="section-body">
               <p style="font-size:13px;color:var(--text-light);margin-bottom:14px;">全データをJSONとしてエクスポートできます。</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -4670,7 +4670,7 @@ function stopListeners(){
 // ==================================================
 // VERSION CHECK & AUTO UPDATE
 // ==================================================
-const APP_VERSION = '20261227-004'; // service-worker.js の CACHE_NAME と揃える
+const APP_VERSION = '20261228-001'; // service-worker.js の CACHE_NAME と揃える
 
 function showUpdateBanner() {
   if(document.getElementById('update-banner')) return;
